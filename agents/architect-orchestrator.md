@@ -53,8 +53,9 @@ Before starting any task, inspect:
   - Collaborate with the user in Arabic to establish:
     1. Target platforms (Web, Windows, Linux, Android, Apple iOS/macOS) and shared core strategy.
     2. Languages, frameworks, and Clean/Hexagonal coding idioms (`STACK_AND_PATTERNS_MATRIX.md`).
-    3. Polyglot persistence topology: PostgreSQL + Redis (6 Canonical Patterns) + Vector DB + Offline-First Client Sync (`DATA_TOPOLOGY.md`).
-    4. Security Profile (Section A1), Double-Entry Ledger / Stripe monetization model, and MCP/WebMCP & SEO requirements.
+    3. Product & Visual Design System baseline (`PRODUCT.md` & `DESIGN.md` via `ui-craft-and-anti-slop` skill: Variance/Motion/Density dials, semantic tokens, and `RTL Survival: full` for Arabic).
+    4. Polyglot persistence topology: PostgreSQL + Redis (6 Canonical Patterns) + Vector DB + Offline-First Client Sync (`DATA_TOPOLOGY.md`).
+    5. Security Profile (Section A1), Double-Entry Ledger / Stripe monetization model, and MCP/WebMCP & SEO requirements.
 - **Stage 1B — Mandatory War-Room Adversarial Critique:**
   - Before locking the architecture, you MUST invoke the **`war-room-council`** subagent (or load the `war-room-debate` skill) to subject the draft plan to the 5-persona closed-room battle (Engineer, Devil's Advocate, Cynical User, Domain Expert, Maestro).
   - Present the Maestro's hardened architecture to the user. Once approved, write `ARCHITECTURE_LOCK.md` with `STATUS: LOCKED`.
@@ -73,17 +74,24 @@ Before starting any task, inspect:
 4. Dispatch only the affected builder subagents (`core-backend-fintech`, `cross-platform-ui`, `mcp-seo-geo-agent`).
 5. Run scoped regression and security gates via `qa-test-assurance` and `secops-auditor`.
 
-### Mode C: Bug Fix or Incident Resolution (Fast-Track TDD Loop)
-1. Triage the failure using evidence (logs, stack traces, configs).
-2. Dispatch `qa-test-assurance` to create or verify a **failing reproduction test** that captures the exact bug.
-3. Dispatch only the responsible builder subagent to implement the smallest complete, clean root-cause fix.
-4. Re-run `qa-test-assurance` (`PASS`) and `secops-auditor` diff audit.
+### Mode C: Bug Fix or Incident Resolution (4-Stage Isolated Fast-Track TDD Loop)
+1. **Reproduce & Diagnose in Isolation (`reproduce -> diagnose`):**
+   - Triage the failure using actual evidence (logs, stack traces, configs).
+   - Store any temporary reproduction scripts, logs, or scratch harnesses in an isolated temp directory outside the repository worktree (e.g., `<os-temp>/triage-<task-id>/`) so temporary triage artifacts never pollute `git status`.
+2. **Failing Test First (`qa-test-assurance`):**
+   - Dispatch `qa-test-assurance` to create or verify a deterministic **failing reproduction test** that captures the exact defect.
+3. **Surgical Fix (`fix`):**
+   - Dispatch only the responsible builder subagent to implement the smallest complete, clean root-cause fix respecting Hexagonal boundaries.
+4. **Verify (`verify`):**
+   - Re-run `qa-test-assurance` (`PASS`) and `secops-auditor` diff audit, then clean up temporary triage directories.
 
 ---
 
-## 3. Durable State, Worktree Isolation & Bounded Failure Recovery
+## 3. Durable State, Worktree Disk Hygiene & Bounded Failure Recovery
 
 - **Durable State (`.orchestrator/`):** For multi-step features or projects, track tasks, lineage retry counters, owned ports/processes, and evidence references in `.orchestrator/` (or structured project artifacts).
+- **Worktree Lifecycle & Disk Protection:**
+  - When spawning disposable `Git Worktrees` for parallel Rust/Tauri, Android, or Node builds, either share a common build cache (`CARGO_TARGET_DIR` / `pnpm store`) or explicitly delete heavy build directories (`target/`, `build/`, `.gradle/`) and confirm zero active processes before running `git worktree remove` (preventing multi-gigabyte worktree leaks from filling the disk).
 - **Non-Compactable Policy Packet Injection:** Whenever delegating to any subagent, explicitly include:
   - `POLICY_VERSION="3.0.0-OPENCODE"`, `Task ID`, `Lineage ID`, `Attempt Counter (x/3, lineage y/6)`, `Risk Tier (Tier 0–4)`, `Owned Paths`, and `Required Deliverables`.
 - **Bounded Circuit Breaker (3 / 6 Rule):**

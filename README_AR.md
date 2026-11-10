@@ -44,11 +44,22 @@
 │   ├── war-room-debate/SKILL.md
 │   ├── polyglot-db-selector/SKILL.md
 │   ├── clean-hexagonal-enforcer/SKILL.md
-│   └── docker-k8s-cicd-blueprint/SKILL.md
+│   ├── docker-k8s-cicd-blueprint/SKILL.md
+│   ├── ui-craft-and-anti-slop/          # مهارة التصميم الاحترافي ومنع الـ AI Slop وهوية Android/iOS
+│   │   ├── SKILL.md
+│   │   └── references/
+│   │       ├── craft-floor.md
+│   │       └── native-android-ios.md
+│   └── deep-security-hunting/           # مهارة الصيد الأمني العميق بمنهجية Cloudflare
+│       ├── SKILL.md
+│       └── references/
+│           ├── desktop-mobile-ipc-attacks.md
+│           └── ai-and-tenant-isolation.md
 └── commands/                            # أوامر مختصرة جاهزة داخل واجهة OpenCode
     ├── new-project.md                   # /new-project
     ├── feature.md                       # /feature
     ├── fix.md                           # /fix
+    ├── ui-polish.md                     # /ui-polish
     ├── war-room.md                      # /war-room
     └── audit.md                         # /audit
 ```
@@ -62,7 +73,8 @@
 3. يمكنك التحدث مباشرة مع المدير بالعربية، أو استخدام الأوامر السريعة:
    - `/new-project <فكرة المشروع>` : لبدء مشروع جديد (تفاوض -> مجلس حرب -> قفل المعمارية -> تنفيذ شامل).
    - `/feature <الميزة المطلوبة>` : لإضافة ميزة أو تطوير عبر العقود المشتركة وترقيات `Expand -> Migrate -> Switch -> Contract`.
-   - `/fix <وصف المشكلة أو العطل>` : لتشغيل المسار الجراحي السريع (كتابة اختبار يفشل أولاً عبر QA ثم الإصلاح النظيف).
+   - `/fix <وصف المشكلة أو العطل>` : لتشغيل المسار الجراحي السريع المعزول (`reproduce -> diagnose -> fix -> verify`).
+   - `/ui-polish <اسم الشاشة أو المكون>` : لفحص وتلميع الواجهات وإزالة كليشيهات الذكاء الاصطناعي (`Anti-AI-Slop`) والتحقق من هوية أندرويد وأبل.
    - `/war-room <أي فكرة أو قرار تقني>` : لإدخال أي فكرة إلى قاعة العمليات المغلقة (5 شخصيات + المايسترو).
    - `/audit` : لتشغيل فحص الجودة والأمان والكود النظيف الشامل.
 

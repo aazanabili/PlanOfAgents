@@ -31,3 +31,11 @@ Before marking any code task complete, verify:
 4. **Intention-Revealing Names & Zero Magic Values:** Replace magic numbers/strings with named constants/enums; name functions after their business intent (`revokeExpiredTenantSessions`, not `handleData`).
 5. **Single Source of Truth Across 5 Platforms:** Validation schemas, DTOs, error codes, and shared client state machines live in `packages/shared-contracts` and `packages/client-core`—never copy-pasted between Web, Windows, Linux, Android, and iOS.
 
+## 3. Automated Architecture & Conventions Gate (`conventions.test.ts` / `arch_test`)
+
+Instead of relying solely on human memory or post-hoc prompts, every repository should maintain a fast (<1s) automated **Architecture & Conventions Test** (`tests/conventions.test.ts` or equivalent) executed by `qa-test-assurance` on every check:
+- **Hexagonal Import Guard:** Fail immediately if any file inside `domain/` or `application/` imports from `infrastructure/`, `adapters/`, ORM packages, Redis clients, or UI frameworks.
+- **Generated-File Integrity Guard:** Fail if any `*.generated.*` or generated contract client file was hand-edited without running the canonical code generator.
+- **No Arbitrary Sleeps Guard:** Flag raw `setTimeout` / `sleep()` calls in tests or concurrency paths where deterministic condition polling or atomic barriers belong.
+- **i18n Locale Completeness Guard:** Verify that every translation key added in English (`en`) has a corresponding complete entry in Arabic (`ar`) with zero missing placeholders.
+

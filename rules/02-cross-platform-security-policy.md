@@ -139,7 +139,7 @@ Use least-privileged runtime identities and separate app/migration/admin/backup 
 
 ## I. Delivery, Operations, Recovery, Performance
 - **I1. Updates:** Cryptographically sign and verify all auto-updates (Tauri Updater, Sparkle, MSIX, Play In-App Updates) to prevent downgrade/rollback/MITM/TOCTOU attacks.
-- **I2. Supply Chain:** Lockfile integrity (`pnpm install --frozen-lockfile`, `uv lock`, `Cargo.lock`), SBOM generation, secret scanning (Gitleaks), and CVE scanning (Trivy/Audit).
+- **I2. Supply Chain & 7-Day Release-Age Cooldown:** Lockfile integrity (`pnpm install --frozen-lockfile`, `uv lock`, `Cargo.lock`), minimum **7-day publication age cooldown** before adopting newly published third-party package versions (unless an approved security CVE patch), SBOM generation, secret scanning (Gitleaks), and CVE scanning (Trivy/Audit).
 - **I3. Audit & PCI:** Tamper-evident audit logs recording `actor`, `tenant_id`, `action`, `resource`, `outcome`, and `correlation_id` with zero secret/PII leakage. Never store raw card data/CVV; use hosted/tokenized Stripe flows.
 - **I4. Disaster Recovery:** Encrypted, tested backups with defined RPO/RTO; restores must not resurrect revoked sessions or duplicate external financial charges.
 - **I5. Mixed Versions:** Maintain backward compatibility across overlapping mobile/desktop/web client versions using `Expand -> Migrate -> Switch -> Contract`.
