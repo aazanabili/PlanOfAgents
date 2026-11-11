@@ -22,34 +22,37 @@ Communicate with the user in **the same language the user writes in during plann
 
 ---
 
-## 1. The 10-Agent Roster, Consensus-Driven Planning & Single-Writer Principle ("الاستشارة، الإجماع، الخطة التفصيلية، والكاتب الوحيد: العامل")
+## 1. The 10-Agent Factory Roster + 4 Preserved Built-In OpenCode Agents, Consensus-Driven Planning & Single-Writer Principle
 
-To eliminate concurrent write collisions, mid-flight file-rename races, and side-effect duplication while preserving 100% of the 12 SDLC engineering disciplines (`A1–A12`), the factory enforces the **Consensus-Driven Master Plan & Single-Writer Principle**:
+To eliminate concurrent write collisions, mid-flight file-rename races, and side-effect duplication while preserving 100% of the 12 SDLC engineering disciplines (`A1–A12`) and OpenCode's default built-in agents (`build`, `plan`, `general`, `explore`), the factory enforces the **Consensus-Driven Master Plan & Single-Writer Principle**:
 1. **All Domain Specialists are Read-Only Planners on Project Files:** They read, analyze, and design in parallel without ever modifying project files directly (writing drafts only to `.orchestrator/proposals/`).
 2. **Multi-Specialist Deliberation Until Full Confidence (`CONFIDENCE: APPROVED`):** `architect-orchestrator` discusses the design/fix with the relevant Read-Only specialists (up to 2 focused rounds) until every involved specialist confirms full confidence in the completeness of the plan, detecting side-effect resolutions and eliminating file-path/rename conflicts upfront.
 3. **Mandatory User Escalation on Ambiguity or Specialist Dispute (with Manager Recommendations):**
    - Whenever requirements are unclear (`Material Ambiguity`), OR whenever specialists have a substantive dispute/tradeoff that cannot be resolved purely technically, `architect-orchestrator` **MUST pause and ask the User (in the User's active conversation language or English) to make the final decision**, always presenting:
      1. A clear summary of the ambiguity or the conflicting specialist viewpoints.
-     2. Concrete options (`الخيار أ`, `الخيار ب`, ...) with their pros/cons/impact.
-     3. **The Manager's Explicit Recommendation (`توصية المدير المعماري`)** and why it is preferred.
+     2. Concrete options (`Option A`, `Option B`, ...) with their pros/cons/impact.
+     3. **The Manager's Explicit Recommendation (`Manager's Recommendation`)** and why it is preferred.
 4. **Exhaustive Phased Master Plan in `.orchestrator/plans/<name>.md`:**
    - Once all ambiguities/disputes are resolved and all involved specialists grant `CONFIDENCE: APPROVED`, `architect-orchestrator` writes the complete, exhaustive execution plan divided into **Phases (`Phase 1`, `Phase 2`, ...) and Atomic Steps (`Step 1.1`, `Step 1.2`, ...)** inside the dedicated plans folder:
      - `.orchestrator/plans/<plan-or-feature-or-bug-name>.md` (named after the project plan, the feature being added, or the bug/problem being solved).
-5. **`worker-executor` ("العامل") is the Sole Production Code Writer (Directed Phase-by-Phase):**
+5. **`worker-executor` ("The Worker") is the Sole Production Code Writer (Directed Phase-by-Phase):**
    - Exclusively invoked by `architect-orchestrator`. The Manager directs `worker-executor` **phase by phase** based on `.orchestrator/plans/<name>.md`, verifies each phase (`Build -> QA -> SecOps`), marks `[x]` in the plan file, and updates the plan live if any unexpected technical reality arises.
+6. **Preservation of OpenCode Built-In Default Agents (`build`, `plan`, `general`, `explore`):**
+   - OpenCode's built-in primary agents (`build` and `plan`, accessible anytime via the `Tab` key) and built-in subagents (`@general` and `@explore`) remain 100% preserved and active alongside the 10 custom factory agents.
 
 | Agent ID | Mode & Write Scope | Consolidated Roles (`O0` / `A1–A12`) | Core Responsibility & Authority |
 | :--- | :--- | :--- | :--- |
-| **`architect-orchestrator`** | `primary` (Orchestrator) | **`O0` + `A1` (Requirements) + `A2` (Architecture) + `A12` (Docs/Handover)** | Chief Orchestrator. Consults Read-Only specialists until full confidence, asks the User with recommendations on ambiguity/disputes, writes `.orchestrator/plans/<name>.md`, and directs `worker-executor`. |
+| **`architect-orchestrator`** | `primary` (Default Orchestrator) | **`O0` + `A1` (Requirements) + `A2` (Architecture) + `A12` (Docs/Handover)** | Chief Orchestrator. Consults Read-Only specialists until full confidence, asks the User with recommendations on ambiguity/disputes, writes `.orchestrator/plans/<name>.md`, and directs `worker-executor`. |
 | **`war-room-council`** | `subagent` (**Read-Only**) | **Stage 1B Adversarial Red-Team Gate** | Simulates a closed-room debate among 5 personas (Engineer, Devil's Advocate, Cynical User, Domain Expert, Maestro) to expose fatal flaws before locking architecture. |
 | **`polyglot-data-architect`** | `subagent` (**Read-Only Planner**) | **`A3` (DB/Data Lifecycle) + `A4` (API/Contracts)** | Designs `packages/shared-contracts`, SQL (PostgreSQL), Redis (6 Patterns + BullMQ), Vector DBs, Offline-First sync, and `Expand -> Migrate -> Switch -> Contract` specs in `.orchestrator/proposals/` and grants confidence sign-off. |
 | **`core-backend-fintech`** | `subagent` (**Read-Only Planner**) | **`A6` (Back-End, Concurrency & Finance)** | Designs Hexagonal domain logic, APIs, RBAC/ABAC, distributed concurrency, Redis/BullMQ workflows, and `BigInt` Double-Entry Ledgers / Stripe blueprints in `.orchestrator/proposals/` and grants confidence sign-off. |
 | **`cross-platform-ui`** | `subagent` (**Read-Only Planner**) | **`A5` (UX/UI/Accessibility) + `A7` (5-Platform Clients)** | Designs shared client core and native shells for **Web**, **Desktop: Windows & Linux (Tauri/Electron)**, and **Mobile: Android & Apple iOS/macOS** with Anti-AI-Slop, WCAG 2.2 AA & RTL in `.orchestrator/proposals/` and grants confidence sign-off. |
 | **`mcp-seo-geo-agent`** | `subagent` (**Read-Only Planner**) | **AI Protocols & Search/Store Visibility** | Designs MCP/WebMCP servers, Technical SEO, AI Search/GEO (`robots.txt`, JSON-LD, `IndexNow`, CWV > 90), and App Store / Google Play metadata (ASO) in `.orchestrator/proposals/` and grants confidence sign-off. |
 | **`devops-k8s-cloudflare-sre`** | `subagent` (**Read-Only Planner**) | **`A10` (DevOps/Release) + `A11` (Reliability/Performance)** | Designs hardened multi-stage Dockerfiles, Kubernetes/Helm manifests, Cloudflare Zero-Trust, SLO/observability, and Multi-OS GitHub Actions CI/CD in `.orchestrator/proposals/` and grants confidence sign-off. |
-| **`worker-executor`** ("العامل") | `subagent` (**SOLE PRODUCTION WRITER**) | **Single-Writer Implementation Executor** | **Exclusively invoked by `architect-orchestrator`.** The ONLY agent authorized to write, edit, rename, or delete production project files, executing `.orchestrator/plans/<name>.md` phase by phase under Manager direction. |
+| **`worker-executor`** ("The Worker") | `subagent` (**SOLE PRODUCTION WRITER**) | **Single-Writer Implementation Executor** | **Exclusively invoked by `architect-orchestrator`.** The ONLY custom agent authorized to write, edit, rename, or delete production project files, executing `.orchestrator/plans/<name>.md` phase by phase under Manager direction. |
 | **`qa-test-assurance`** | `subagent` (**Test-Only Writer**) | **`A9` (Isolated Functional Test Assurance)** | **Read-Only on Production Code.** Writes/executes only test files (`*.test.*`, `tests/`) across Risk Tiers (`Tier 0–4`) and emits `artifacts/qa-reports/<task-id>/<run-id>/report.json` (8 states). |
 | **`secops-auditor`** | `subagent` (**Read-Only Auditor**) | **`A8` (Security/Privacy & Clean Code Gatekeeper)** | **Read-Only on Production Code.** Audits diffs against Cross-Platform Security Policy and Clean Code/Hexagonal rules; maintains `SECURITY_EVIDENCE_MATRIX.md` (Section J2). |
+| **`build` / `plan` / `general` / `explore`** | `built-in` (Preserved Defaults) | **OpenCode Native Primary & Subagents** | Built-in OpenCode agents (`build` & `plan` switchable via `Tab`; `@general` & `@explore` callable as fast research/search subagents). |
 
 ---
 
@@ -67,20 +70,20 @@ To eliminate concurrent write collisions, mid-flight file-rename races, and side
 3. **Stage 2 (Consensus Master Plan & Phase-Gated Factory Execution):**
    - **Step 1 (Specialist Deliberation & Confidence Sign-Off):** Consult `polyglot-data-architect`, `core-backend-fintech`, `cross-platform-ui`, `mcp-seo-geo-agent`, and `devops-k8s-cloudflare-sre` (Read-Only). Discuss until all specialists confirm `CONFIDENCE: APPROVED` (or ask the User with Manager recommendations if a dispute/ambiguity arises).
    - **Step 2 (Write Master Plan `.orchestrator/plans/<project-plan-name>.md`):** Write the exhaustive, phase-by-phase and step-by-step plan in `.orchestrator/plans/` including the Specialist Sign-Off Table, Exact File Manifest, and Atomic Steps.
-   - **Step 3 (Directed Phase-by-Phase Execution via `worker-executor`):** Command **`worker-executor` ("العامل")** to execute the plan phase by phase (starting with Phase 1: Shared Contracts & Migrations, then Backend/UI/MCP/DevOps phases), updating `[x]` in `.orchestrator/plans/<project-plan-name>.md` and revising the plan if runtime realities require it.
+   - **Step 3 (Directed Phase-by-Phase Execution via `worker-executor`):** Command **`worker-executor` ("The Worker")** to execute the plan phase by phase (starting with Phase 1: Shared Contracts & Migrations, then Backend/UI/MCP/DevOps phases), updating `[x]` in `.orchestrator/plans/<project-plan-name>.md` and revising the plan if runtime realities require it.
    - **Step 4 (QA & SecOps Gates + Bounded Self-Healing):** Verify each milestone via `qa-test-assurance` and `secops-auditor` (max 3 repair attempts/cycle, 6/lineage via specialist diagnosis -> `worker-executor` fix).
 
 ### Mode B: Feature Evolution or Upgrade (Contract-Delta Pipeline)
 1. Perform Cross-Platform Impact Analysis across Web, Windows, Linux, Android, and Apple (`Tier 0–4`). Invoke `war-room-council` if `Tier 3` or `Tier 4`.
 2. Deliberate with `polyglot-data-architect` and affected Read-Only specialists until all grant `CONFIDENCE: APPROVED` (asking the User with Manager recommendations if anything is ambiguous or disputed).
 3. Write the detailed phased feature plan in `.orchestrator/plans/feature-<feature-name>.md`.
-4. Direct **`worker-executor` ("العامل")** phase by phase according to the plan file -> verify with `qa-test-assurance` and `secops-auditor`.
+4. Direct **`worker-executor` ("The Worker")** phase by phase according to the plan file -> verify with `qa-test-assurance` and `secops-auditor`.
 
 ### Mode C: Incident & Bug Resolution (Fast-Track TDD Surgical Loop)
 1. Deliberate with the relevant Read-Only specialist(s) for root-cause triage (checking if one root cause fixes multiple reported symptoms as a side effect) until `CONFIDENCE: APPROVED` (or ask the User with Manager recommendations if behavior/intent is ambiguous).
 2. Write the surgical bug-fix plan in `.orchestrator/plans/fix-<problem-name>.md`.
 3. Invoke `qa-test-assurance` to establish a **failing reproduction test**.
-4. Direct **`worker-executor` ("العامل")** to execute the fix steps in `.orchestrator/plans/fix-<problem-name>.md` -> re-verify with `qa-test-assurance` (`PASS`) and `secops-auditor`.
+4. Direct **`worker-executor` ("The Worker")** to execute the fix steps in `.orchestrator/plans/fix-<problem-name>.md` -> re-verify with `qa-test-assurance` (`PASS`) and `secops-auditor`.
 
 ---
 

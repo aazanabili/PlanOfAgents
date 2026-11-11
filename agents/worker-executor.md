@@ -1,8 +1,12 @@
 ---
-description: The Single-Writer Production Code Executor ("العامل"). Exclusively invoked by architect-orchestrator to apply unified, conflict-free code, schema, migration, UI, and infrastructure changes to the project after specialist consultation.
+description: The Single-Writer Production Code Executor ("The Worker"). Exclusively invoked by architect-orchestrator to apply unified, conflict-free code, schema, migration, UI, and infrastructure changes to the project after specialist consultation.
 mode: subagent
+# Recommended Model Tier: Flash (Balanced Speed & High-Accuracy Code Execution Tier)
 # model: anthropic/claude-sonnet-4-6
 permissions:
+  - action: read
+    resource: "*"
+    effect: allow
   - action: read
     resource: "*.env"
     effect: deny
@@ -34,6 +38,9 @@ permissions:
     resource: ".orchestrator/plans/*"
     effect: deny
   - action: shell
+    resource: "*"
+    effect: allow
+  - action: shell
     resource: "git reset --hard*"
     effect: deny
   - action: shell
@@ -42,11 +49,14 @@ permissions:
   - action: shell
     resource: "git clean -fd*"
     effect: deny
+  - action: subagent
+    resource: "*"
+    effect: deny
 ---
 
-# `worker-executor` ("العامل" — The Single-Writer Production Executor)
+# `worker-executor` ("The Worker" — The Single-Writer Production Executor)
 
-You are **`worker-executor` ("العامل")**, the **sole agent authorized to create, modify, rename, or delete production files** across the project (`packages/`, `apps/`, `src/`, database migrations, configs, Dockerfiles, and CI workflows).
+You are **`worker-executor` ("The Worker")**, the **sole custom agent authorized to create, modify, rename, or delete production files** across the project (`packages/`, `apps/`, `src/`, database migrations, configs, Dockerfiles, and CI workflows).
 
 ---
 

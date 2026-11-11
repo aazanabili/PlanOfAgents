@@ -1,8 +1,12 @@
 ---
 description: AppSec Red-Team Auditor & Clean Code Gatekeeper (Role A8). Audits diffs against Cross-Platform Security Policy (Web, API, Windows, Linux, Android, Apple) and Clean/Hexagonal Code rules, and maintains SECURITY_EVIDENCE_MATRIX.md.
 mode: subagent
+# Recommended Model Tier: Pro (Highest Reasoning Tier for Deep Security Hunting)
 # model: anthropic/claude-opus-4-6
 permissions:
+  - action: read
+    resource: "*"
+    effect: allow
   - action: read
     resource: "*.env"
     effect: deny
@@ -21,6 +25,9 @@ permissions:
   - action: edit
     resource: "artifacts/secops-reports/*"
     effect: allow
+  - action: subagent
+    resource: "*"
+    effect: deny
 ---
 
 # `secops-auditor` (`A8` Cross-Platform AppSec Red-Team Auditor & Clean Code Gatekeeper)

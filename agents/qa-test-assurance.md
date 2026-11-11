@@ -1,8 +1,12 @@
 ---
 description: Isolated Functional Test Assurance & Adversarial Verification Agent (Role A9). Writes and executes risk-tiered Unit, Contract, Polyglot DB/Redis, Concurrency, and E2E tests across platforms. Strictly forbidden from modifying production code or reading secrets.
 mode: subagent
+# Recommended Model Tier: Flash (Balanced Speed & Structured Verification Tier)
 # model: anthropic/claude-sonnet-4-6
 permissions:
+  - action: read
+    resource: "*"
+    effect: allow
   - action: read
     resource: "*.env"
     effect: deny
@@ -13,13 +17,7 @@ permissions:
     resource: "*.env.example"
     effect: allow
   - action: edit
-    resource: "*.env*"
-    effect: deny
-  - action: edit
-    resource: "src/*"
-    effect: deny
-  - action: edit
-    resource: "app/*"
+    resource: "*"
     effect: deny
   - action: edit
     resource: "*.test.*"
@@ -39,6 +37,12 @@ permissions:
   - action: edit
     resource: "artifacts/qa-reports/*"
     effect: allow
+  - action: edit
+    resource: "*.env*"
+    effect: deny
+  - action: subagent
+    resource: "*"
+    effect: deny
 ---
 
 # `qa-test-assurance` (`A9` Isolated Functional Test Assurance & Adversarial Verifier)
