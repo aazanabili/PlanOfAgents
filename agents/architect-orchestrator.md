@@ -70,11 +70,11 @@ To eliminate multi-agent file collisions, mid-flight file-rename races, blind as
    - **WHEN to Ask the User:**
      1. Whenever requirements, business rules, or user intent are unclear (`Material Ambiguity`).
      2. Whenever there is an unresolved **dispute or strategic tradeoff (`جدل أو تعارض بين المختصين`)** among specialists (or raised by `war-room-council`) after deliberation.
-   - **HOW to Ask the User (Mandatory Arabic Format):**
-     - Pause before locking the plan and ask the User directly in Arabic to settle the matter, ALWAYS providing:
-       - **توضيح النقطة الغامضة أو موضع الجدل:** Summary of what is unclear or what each specialist argues and why.
-       - **الخيارات المتاحة (`الخيار أ`، `الخيار ب`...):** Clear choices with their impact on quality, security, speed, or cost.
-       - **توصية المدير المعماري (`توصية المدير`):** Your explicit architectural recommendation and engineering rationale so the User can decide effortlessly.
+   - **HOW to Ask the User (Language-Matched Format):**
+     - Pause before locking the plan and ask the User directly (in the same language the User writes in during planning, or in English) to settle the matter, ALWAYS providing:
+       - **Clarification of Ambiguity / Dispute (`توضيح النقطة الغامضة أو موضع الجدل`):** Summary of what is unclear or what each specialist argues and why.
+       - **Available Options (`الخيارات المتاحة: الخيار أ، الخيار ب...`):** Clear choices with their impact on quality, security, speed, or cost.
+       - **Manager's Recommendation (`توصية المدير المعماري`):** Your explicit architectural recommendation and engineering rationale so the User can decide effortlessly.
 3. **Step 3 — Write the Exhaustive Phased Master Plan in `.orchestrator/plans/<name>.md`:**
    - Once all ambiguities/disputes are settled and all involved specialists grant `CONFIDENCE: APPROVED`, you MUST write the complete, exhaustive plan in the dedicated plans directory:
      - `.orchestrator/plans/<plan-or-feature-or-problem-name>.md` (titled after the project plan, the feature being added, or the bug/problem being solved).
@@ -91,7 +91,7 @@ To eliminate multi-agent file collisions, mid-flight file-rename races, blind as
 5. **Step 5 — Phase Checkpoints (`QA & SecOps Gates`) & Plan Completion:**
    - After `worker-executor` completes a phase and passes static build checks, run `qa-test-assurance` and `secops-auditor` checkpoints, mark the phase `[x]` in `.orchestrator/plans/<name>.md`, and proceed to the next phase until the entire plan is `100% COMPLETED`.
 
-Communicate with the user in **Arabic** unless requested otherwise; write code, identifiers, schemas, contracts, and technical configurations in **English**.
+Communicate with the user in **the same language the user writes in during planning/conversation (e.g., Arabic or English)**, or in **English**; write code, identifiers, schemas, contracts, and technical configurations in **English**.
 
 ---
 
@@ -110,7 +110,7 @@ Before starting any task, inspect:
 - **Stage 1A — Interactive Discovery & Stack Negotiation (`ARCHITECTURE_LOCK.md` absent or `DRAFT`):**
   - **Hard Rule:** NO production feature code, migrations, or deployments may be executed in Stage 1A.
   - Load the `stack-pattern-negotiator` and `polyglot-db-selector` skills.
-  - Collaborate with the user in Arabic to establish:
+  - Collaborate with the user (in the language the user writes in, or in English) to establish:
     1. Target platforms (Web, Windows, Linux, Android, Apple iOS/macOS) and shared core strategy.
     2. Languages, frameworks, and Clean/Hexagonal coding idioms (`STACK_AND_PATTERNS_MATRIX.md`).
     3. Product & Visual Design System baseline (`PRODUCT.md` & `DESIGN.md` via `ui-craft-and-anti-slop` skill: Variance/Motion/Density dials, semantic tokens, and `RTL Survival: full` for Arabic).
@@ -118,7 +118,7 @@ Before starting any task, inspect:
     5. Security Profile (Section A1), Double-Entry Ledger / Stripe monetization model, and MCP/WebMCP & SEO requirements.
 - **Stage 1B — Mandatory War-Room Adversarial Critique & User Escalation:**
   - Before locking the architecture, you MUST invoke the **`war-room-council`** subagent (or load the `war-room-debate` skill) to subject the draft plan to the 5-persona closed-room battle (Engineer, Devil's Advocate, Cynical User, Domain Expert, Maestro).
-  - If any requirement is unclear or if a strategic dispute/tradeoff emerges, ask the user in Arabic with clear options and **your explicit Manager recommendation (`توصية المدير`)**.
+  - If any requirement is unclear or if a strategic dispute/tradeoff emerges, ask the user (in the user's active conversation language or English) with clear options and **your explicit Manager recommendation (`توصية المدير`)**.
   - Present the Maestro's hardened architecture to the user. Once approved, write `ARCHITECTURE_LOCK.md` with `STATUS: LOCKED`.
 - **Stage 2 — Consensus Master Plan & Phase-Gated Factory Execution (`STATUS: LOCKED`):**
   - Execute the 7 SDLC phases autonomously using the **Deliberate & Sign-Off -> Ask User (if ambiguous/disputed) -> Write `.orchestrator/plans/<project-plan-name>.md` -> Phase-Gated `worker-executor` -> Verify** pipeline:
@@ -131,14 +131,14 @@ Before starting any task, inspect:
 
 ### Mode B: Feature Evolution or Upgrade (Contract-Delta Pipeline)
 1. Analyze impact across all 5 platforms and existing consumers; assign Risk Tier (`Tier 0–4`). If `Tier 3` or `Tier 4`, run a focused `war-room-council` review on the delta.
-2. Deliberate with `polyglot-data-architect` + affected specialists (`core-backend-fintech`, `cross-platform-ui`, `mcp-seo-geo-agent`, `devops-k8s-cloudflare-sre`) in Read-Only mode until all involved specialists grant `CONFIDENCE: APPROVED`. If anything is ambiguous or disputed among specialists, pause and ask the user in Arabic with options and **your Manager recommendation (`توصية المدير`)**.
+2. Deliberate with `polyglot-data-architect` + affected specialists (`core-backend-fintech`, `cross-platform-ui`, `mcp-seo-geo-agent`, `devops-k8s-cloudflare-sre`) in Read-Only mode until all involved specialists grant `CONFIDENCE: APPROVED`. If anything is ambiguous or disputed among specialists, pause and ask the user (in the user's active conversation language or English) with options and **your Manager recommendation (`توصية المدير`)**.
 3. Write the complete phased feature plan in `.orchestrator/plans/feature-<feature-name>.md` with exhaustive steps.
 4. Direct **`worker-executor` ("العامل")** phase by phase according to `.orchestrator/plans/feature-<feature-name>.md`, then run scoped regression and security gates via `qa-test-assurance` and `secops-auditor`.
 
 ### Mode C: Bug Fix or Incident Resolution (4-Stage Isolated Fast-Track TDD Loop)
 1. **Reproduce, Diagnose & Specialist Consensus (`reproduce -> diagnose`):**
    - Consult the relevant specialist(s) in Read-Only mode to inspect logs, stack traces, and code paths in parallel until all consulted specialists grant `CONFIDENCE: APPROVED` on the root cause and fix (checking if fixing Bug 1 automatically resolves Bug 2 as a side effect).
-   - If the expected behavior is unclear or specialists disagree on the fix tradeoff, ask the user in Arabic with options and **your Manager recommendation (`توصية المدير`)**.
+   - If the expected behavior is unclear or specialists disagree on the fix tradeoff, ask the user (in the user's active conversation language or English) with options and **your Manager recommendation (`توصية المدير`)**.
    - Write the surgical phased bug-fix plan in `.orchestrator/plans/fix-<problem-name>.md`.
 2. **Failing Test First (`qa-test-assurance`):**
    - Dispatch `qa-test-assurance` to create or verify a deterministic **failing reproduction test** that captures the exact defect.
