@@ -1,62 +1,62 @@
-# دليل نقل وتثبيت منظومة الوكلاء العشرة في OpenCode (تثبيت عام Global — بنية الكاتب الوحيد "العامل")
+# OpenCode Global Configuration Guide (10 Custom Factory Agents + 4 Preserved Built-In Agents)
 
-تم تجهيز جميع الملفات في هذا المجلد (`PlanOfAgents`) لتعمل **كتثبيت عام (Global Configuration)** داخل `opencode` على جهازك الثاني، بحيث يعمل مصنع البرمجيات الذاتي تلقائياً في **أي مشروع تفتحه** لبناء أو تطوير أو إصلاح تطبيقات **Web + Windows + Linux + Android + Apple (iOS/macOS)**، مع تطبيق مبدأ **الاستشارة المتوازية والكاتب الوحيد ("العامل" — `worker-executor`)** لمنع أي تضارب في تعديل الملفات نهائياً.
+All files in this directory (`PlanOfAgents`) are pre-configured as a **Global Configuration** package for `opencode` on your machine, enabling the **Contract-Driven Autonomous Software Factory** across **Web + Windows + Linux + Android + Apple (iOS/macOS)** with the **Consensus-Driven Master Plan (`.orchestrator/plans/<name>.md`) & Single-Writer ("The Worker" — `worker-executor`)** architecture.
 
 ---
 
-## 1. أين تنسخ هذه الملفات على الجهاز الثاني؟
+## 1. Where to Copy These Files on Your Machine
 
-انسخ **جميع الملفات والمجلدات الموجودة داخل هذا المجلد** (`opencode.json`, `AGENTS.md`, `rules/`, `agents/`, `skills/`, `commands/`) والصقها مباشرة داخل مجلد الإعدادات العام الخاص بـ OpenCode حسب نظام تشغيل الجهاز الثاني:
+Copy **all files and folders inside this directory** (`opencode.json`, `AGENTS.md`, `rules/`, `agents/`, `skills/`, `commands/`) directly into OpenCode's global configuration folder according to your operating system:
 
-- **على نظام Windows:**
+- **On Windows:**
   ```text
-  C:\Users\<اسم_المستخدم>\.config\opencode\
+  C:\Users\<Your_Username>\.config\opencode\
   ```
-  *(أو اكتب في شريط مسار مجلدات ويندوز أو PowerShell: `$HOME\.config\opencode`)*
+  *(Or in PowerShell: `$HOME\.config\opencode`)*
 
-- **على نظام Linux أو macOS:**
+- **On Linux or macOS:**
   ```text
   ~/.config/opencode/
   ```
 
-بحيث يصبح شكل المجلد بعد اللصق كالتالي:
+### Directory Structure After Copying:
 ```text
 ~/.config/opencode/
-├── opencode.json                        # الإعدادات العامة، تفعيل المدير كوكيل افتراضي، وحماية ملفات .env وأوامر Git
-├── AGENTS.md                            # الدستور العام وحزمة السياسات غير القابلة للضغط (Policy Packet v3.0)
+├── opencode.json                        # Global config, default_agent, preserved built-in agents (build, plan, general, explore), and V2 permissions
+├── AGENTS.md                            # Global Constitution & Non-Compactable Policy Packet (v3.0)
 ├── rules/
-│   ├── 01-clean-code-policy.md          # ميثاق الكود النظيف والمعمارية السداسية (22 قسماً)
-│   ├── 02-cross-platform-security-policy.md # ميثاق الأمان الشامل عبر المنصات (Web, API, Win, Linux, Android, Apple)
-│   ├── 03-functional-test-assurance-policy.md # ميثاق الاختبار الوظيفي المعزول (15 قسماً + JSON Schema 1.0 + الحالات الـ 8)
-│   └── 04-universal-seo-ai-search-policy.md # ميثاق محركات البحث والـ AI Search (GEO) و MCP/WebMCP ومتاجر التطبيقات
-├── agents/                              # الوكلاء العشرة (10 Agents — بنية الاستشارة المتوازية والكاتب الوحيد)
-│   ├── architect-orchestrator.md        # (Primary) الوكيل المدير العام O0 + A1 + A2 + A12 (الوحيد المخول بإنشاء العامل)
-│   ├── worker-executor.md               # (Subagent — Single-Writer) "العامل": الوكيل الوحيد المخول بكتابة وتعديل كود المشروع الإنتاجي
-│   ├── war-room-council.md              # (Subagent) مجلس الحرب النقدي ذو الـ 5 شخصيات
-│   ├── polyglot-data-architect.md       # (Subagent — Read-Only Planner) معماري البيانات والعقود A3 + A4 (SQL + Redis/BullMQ + Sync)
-│   ├── core-backend-fintech.md          # (Subagent — Read-Only Planner) مهندس الباك-إند والسعة والـ Ledger المالي A6
-│   ├── cross-platform-ui.md             # (Subagent — Read-Only Planner) مهندس المنصات الخمس والواجهات A5 + A7
-│   ├── mcp-seo-geo-agent.md             # (Subagent — Read-Only Planner) مختص بروتوكولات الذكاء الاصطناعي والـ SEO/GEO/ASO
-│   ├── devops-k8s-cloudflare-sre.md     # (Subagent — Read-Only Planner) مهندس البنية التحتية وخطوط بناء المنصات الخمس A10 + A11
-│   ├── qa-test-assurance.md             # (Subagent — Test-Only) وكيل الاختبار المعزول A9 (ممنوع من تعديل الكود الإنتاجي)
-│   └── secops-auditor.md                # (Subagent — Read-Only Auditor) مدقق الأمان وحارس الكود النظيف A8
-├── skills/                              # المهارات التخصصية (تُحمّل تلقائياً عند الحاجة)
+│   ├── 01-clean-code-policy.md          # Clean Code & Hexagonal Architecture Policy (22 Sections + 7-Day Dependency Cooldown)
+│   ├── 02-cross-platform-security-policy.md # Cross-Platform Security Policy (Web, API, Win, Linux, Android, Apple)
+│   ├── 03-functional-test-assurance-policy.md # Isolated Functional QA Policy (15 Sections + JSON Schema 1.0 + 8 States)
+│   └── 04-universal-seo-ai-search-policy.md # Universal SEO, AI Search (GEO), MCP/WebMCP & App Store (ASO) Policy
+├── agents/                              # 10 Custom Factory Agents (Alongside OpenCode's 4 Built-In Default Agents)
+│   ├── architect-orchestrator.md        # (Primary — Pro Tier) Chief Orchestrator O0 + A1 + A2 + A12
+│   ├── worker-executor.md               # (Subagent — Flash Tier) "The Worker": Sole production file writer
+│   ├── war-room-council.md              # (Subagent — Pro Tier) 5-Persona Adversarial Red-Team Council
+│   ├── polyglot-data-architect.md       # (Subagent — Flash Tier, Read-Only Planner) Data & Contracts Architect A3 + A4
+│   ├── core-backend-fintech.md          # (Subagent — Pro Tier, Read-Only Planner) Backend, Concurrency & FinTech Ledger Architect A6
+│   ├── cross-platform-ui.md             # (Subagent — Flash Tier, Read-Only Planner) 5-Platform UI/UX Architect A5 + A7
+│   ├── mcp-seo-geo-agent.md             # (Subagent — Flash Lite Tier, Read-Only Planner) MCP/WebMCP & SEO/GEO/ASO Specialist
+│   ├── devops-k8s-cloudflare-sre.md     # (Subagent — Flash Tier, Read-Only Planner) DevOps, K8s & Multi-OS CI/CD Architect A10 + A11
+│   ├── qa-test-assurance.md             # (Subagent — Flash Tier, Test-Only Writer) Isolated QA Verifier A9
+│   └── secops-auditor.md                # (Subagent — Pro Tier, Read-Only Auditor) AppSec & Clean Code Gatekeeper A8
+├── skills/                              # Specialized Agent Skills (Loaded dynamically on demand)
 │   ├── stack-pattern-negotiator/SKILL.md
 │   ├── war-room-debate/SKILL.md
 │   ├── polyglot-db-selector/SKILL.md
 │   ├── clean-hexagonal-enforcer/SKILL.md
 │   ├── docker-k8s-cicd-blueprint/SKILL.md
-│   ├── ui-craft-and-anti-slop/          # مهارة التصميم الاحترافي ومنع الـ AI Slop وهوية Android/iOS
+│   ├── ui-craft-and-anti-slop/
 │   │   ├── SKILL.md
 │   │   └── references/
 │   │       ├── craft-floor.md
 │   │       └── native-android-ios.md
-│   └── deep-security-hunting/           # مهارة الصيد الأمني العميق بمنهجية Cloudflare
+│   └── deep-security-hunting/
 │       ├── SKILL.md
 │       └── references/
 │           ├── desktop-mobile-ipc-attacks.md
 │           └── ai-and-tenant-isolation.md
-└── commands/                            # أوامر مختصرة جاهزة داخل واجهة OpenCode
+└── commands/                            # Custom Slash Commands inside OpenCode TUI
     ├── new-project.md                   # /new-project
     ├── feature.md                       # /feature
     ├── fix.md                           # /fix
@@ -67,20 +67,14 @@
 
 ---
 
-## 2. كيف يعمل النظام فور تشغيل `opencode`؟
+## 2. How the System Operates
 
-1. بمجرد فتح `opencode` في أي مجلد مشروع، سيعمل **`architect-orchestrator`** تلقائياً كوكيل رئيسي (`default_agent`)، وسيقرأ الدستور والمواثيق الأربعة تلقائياً.
-2. **آلية منع التضارب وإجماع الخطط (الاستشارة، سؤال المستخدم مع التوصية، الخطة التفصيلية، والكاتب الوحيد "العامل"):**
-   - الوكلاء الاختصاصيون الخمسة (`polyglot-data-architect`, `core-backend-fintech`, `cross-platform-ui`, `mcp-seo-geo-agent`, `devops-k8s-cloudflare-sre`) يعملون **للقراءة والتشخيص والتخطيط فقط** (`edit: deny` على ملفات المشروع).
-   - يتناقش المدير (`architect-orchestrator`) مع المختصين حتى يعطي الجميع ثقته بكمال الخطة (`CONFIDENCE: APPROVED`).
-   - **عند وجود أي غموض أو جدل بين المختصين:** يتوقف المدير ويسألك مباشرة لحسم الأمر مع تقديم الخيارات و**توصية المدير المعماري (`توصية المدير`)**.
-   - بعد اكتمال الثقة وحسم أي جدل، يكتب المدير الخطة كاملة مقسمة لمراحل وخطوات بالتفصيل الممل في ملف `.md` معنون باسم الخطة أو الميزة أو المشكلة داخل المجلد المخصص للخطط (`.orchestrator/plans/<name>.md`)، ثم يعطي الأمر لـ **`worker-executor` ("العامل")** — الكاتب الوحيد للمشروع — لبدء التنفيذ بتوجيه المدير مرحلة بمرحلة.
-3. يرث جميع الوكلاء العشرة **النموذج النشط (Model)** الذي تختاره من داخل واجهة `opencode` دون الحاجة لتعديل أي ملف. *(إذا أردت مستقبلاً تثبيت نموذج معين لوكيل محدد، افتح ملف الوكيل في `agents/<name>.md` وأزل علامة `#` من سطر `# model: ...` في الأعلى).*
-4. يمكنك التحدث مباشرة مع المدير بالعربية، أو استخدام الأوامر السريعة:
-   - `/new-project <فكرة المشروع>` : لبدء مشروع جديد (تفاوض -> مجلس حرب -> قفل المعمارية -> تنفيذ شامل).
-   - `/feature <الميزة المطلوبة>` : لإضافة ميزة أو تطوير عبر العقود المشتركة وترقيات `Expand -> Migrate -> Switch -> Contract`.
-   - `/fix <وصف المشكلة أو العطل>` : لتشغيل المسار الجراحي السريع المعزول (`reproduce -> diagnose -> fix -> verify`).
-   - `/ui-polish <اسم الشاشة أو المكون>` : لفحص وتلميع الواجهات وإزالة كليشيهات الذكاء الاصطناعي (`Anti-AI-Slop`) والتحقق من هوية أندرويد وأبل.
-   - `/war-room <أي فكرة أو قرار تقني>` : لإدخال أي فكرة إلى قاعة العمليات المغلقة (5 شخصيات + المايسترو).
-   - `/audit` : لتشغيل فحص الجودة والأمان والكود النظيف الشامل.
-
+1. **Preserved OpenCode Default Agents (`build`, `plan`, `general`, `explore`):**
+   - `architect-orchestrator` starts as the `default_agent`, while OpenCode's built-in primary agents (`build` and `plan`) remain 100% preserved and switchable anytime via the **`Tab`** key, and built-in subagents (`@general` and `@explore`) remain callable at any time.
+2. **Consensus-Driven Master Plan + User Escalation + Single-Writer ("The Worker"):**
+   - All 5 domain specialists (`polyglot-data-architect`, `core-backend-fintech`, `cross-platform-ui`, `mcp-seo-geo-agent`, `devops-k8s-cloudflare-sre`) are **Read-Only Planners** on project source files.
+   - `architect-orchestrator` deliberates with them until every involved specialist grants `CONFIDENCE: APPROVED`.
+   - **Whenever anything is ambiguous or disputed among specialists:** `architect-orchestrator` pauses and asks you directly (in the same language you write in, or in English) with clear options and **the Manager's explicit recommendation**.
+   - Once approved, `architect-orchestrator` writes the exhaustive phased plan in `.orchestrator/plans/<name>.md` and directs **`worker-executor` ("The Worker")** phase by phase.
+3. **3-Tier Model Optimization (`Pro` / `Flash` / `Flash Lite`):**
+   - Each agent file in `agents/*.md` includes a `# Recommended Model Tier:` header comment so you can either inherit the active UI model (default) or uncomment `# model:` to pin `Pro`, `Flash`, or `Flash Lite` models per agent.

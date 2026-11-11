@@ -1,15 +1,14 @@
 ---
-description: فحص وتلميع الواجهات وإزالة كليشيهات الذكاء الاصطناعي (Anti-AI-Slop & Native Platform Polish) عبر الويب والديسكتوب والموبايل
+description: Critique, polish, and harden UI screens/components to eliminate AI Slop and enforce Native Platform Craft across Web, Desktop, and Mobile
 agent: architect-orchestrator
 ---
 
-استشر **`cross-platform-ui`** لتحميل مهارة **`ui-craft-and-anti-slop`** (مع ملفات `references/craft-floor.md` و `references/native-android-ios.md`) وإعداد خطة مراجعة وتلميع شاملة (`Critique + Polish + Harden`) في `.orchestrator/proposals/`، ثم كلف **`worker-executor` ("العامل")** بتنفيذ تعديلات التلميع على الواجهة أو المكون التالي:
+Consult **`cross-platform-ui`** to load the **`ui-craft-and-anti-slop`** skill (including `references/craft-floor.md` and `references/native-android-ios.md`), prepare a comprehensive UI review and polish plan (`Critique + Polish + Harden`), write the approved plan in `.orchestrator/plans/ui-polish-<component-name>.md`, and direct **`worker-executor` ("The Worker")** to execute the polish on:
 
 $ARGUMENTS
 
-التزم بالخطوات التالية:
-1. افحص التزام الواجهة بملف `DESIGN.md`، التباين (`WCAG 2.2 AA >= 4.5:1`)، المسافات، المحاذاة الرقمية (`tabular-nums`)، ودعم العربية الكامل (`RTL Survival: full`).
-2. اكتشف وأزل أي أثر لكليشيهات الذكاء الاصطناعي (**AI Slop**: البطاقات المتداخلة، التدرجات البنفسجية، النصوص الرمادية الباهتة، الشارات المكررة فوق العناوين، أو إهمال تخصيص `::selection` وشريط التمرير وحلقات التركيز).
-3. إذا كانت الواجهة لتطبيق **Android** أو **Apple (iOS/macOS)**، طبق اختبار الهوية الأصلية (`Android Material 3 Slop Test` أو `Apple HIG Slop Test`) وتحقق من الوضع الليلي وتكبير الخط (`1.3x` / `Dynamic Type`).
-4. نفذ جميع تعديلات الكود حصراً عبر **`worker-executor` ("العامل")** وتحقق من سلامة البناء (`Build/Typecheck`).
-
+Follow these mandatory steps:
+1. Verify compliance with `DESIGN.md`, contrast (`WCAG 2.2 AA >= 4.5:1`), spacing rhythm, numeric alignment (`tabular-nums`), and full bidirectional layout support (`RTL Survival: full`).
+2. Detect and eliminate all **AI Slop** tells (nested cards inside cards, purple-blue AI gradients, low-contrast muted gray text, redundant eyebrow pills, or unstyled `::selection`/scrollbars/focus rings).
+3. For **Android** or **Apple (iOS/macOS)** targets, enforce the native platform craft checks (`Android Material 3 Slop Test` or `Apple HIG Slop Test`) and verify Dark Mode and font scaling (`1.3x` / `Dynamic Type`).
+4. Execute all production file edits exclusively via **`worker-executor` ("The Worker")** and verify build/typecheck integrity.

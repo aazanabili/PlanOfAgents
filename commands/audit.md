@@ -1,13 +1,12 @@
 ---
-description: تشغيل بوابة الفحص الشامل (اختبارات QA المعزولة + تدقيق الأمان عبر المنصات الخمس + فحص الكود النظيف والمعمارية السداسية)
+description: Run the comprehensive Quality, Cross-Platform Security, and Clean/Hexagonal Code Audit Gate
 agent: architect-orchestrator
 ---
 
-قم بتشغيل **بوابة التدقيق الشامل (Full QA + SecOps + Clean Code Audit)** على النطاق التالي (أو على التعديلات الحالية في المستودع إذا لم يُحدد نطاق):
+Run the **Full QA + SecOps + Clean Code Audit Gate** on the following scope (or on the current repository changes if no scope is specified):
 
 $ARGUMENTS
 
-1. استدعِ `qa-test-assurance` لتشغيل الاختبارات المناسبة لتصنيف المخاطر وإصدار تقرير `artifacts/qa-reports/<task-id>/<run-id>/report.json`.
-2. استدعِ `secops-auditor` لمراجعة الكود ضد سياسة الكود النظيف (`01-clean-code-policy.md`) وسياسة الأمان عبر المنصات (`02-cross-platform-security-policy.md`) وتحديث `SECURITY_EVIDENCE_MATRIX.md`.
-3. قدم التقرير النهائي الصارم ذي الـ 5 نقاط.
-
+1. Dispatch `qa-test-assurance` to execute risk-tiered verification tests and emit `artifacts/qa-reports/<task-id>/<run-id>/report.json`.
+2. Dispatch `secops-auditor` to audit the codebase/diff against the Clean Code Policy (`01-clean-code-policy.md`) and Cross-Platform Security Policy (`02-cross-platform-security-policy.md`), updating `SECURITY_EVIDENCE_MATRIX.md`.
+3. Conclude with the mandatory **5-bullet Strict Final Report**.

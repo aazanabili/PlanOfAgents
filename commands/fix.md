@@ -1,14 +1,14 @@
 ---
-description: إصلاح مشكلة أو عطل برمجي عبر المسار الجراحي السريع المعزول (Mode C: 4-Stage Isolated Triage & TDD Loop)
+description: Fix a bug or resolve an incident via the 4-Stage Isolated Triage & TDD Loop (Mode C)
 agent: architect-orchestrator
 ---
 
-قم بتفعيل **المسار الثالث (Mode C: 4-Stage Isolated Bug Fix — `reproduce -> diagnose -> fix -> verify`)** لحل المشكلة التالية:
+Activate **Mode C (4-Stage Isolated Bug Fix — `reproduce -> diagnose -> fix -> verify`)** to resolve the following issue:
 
 $ARGUMENTS
 
-التزم بالخطوات الحتمية التالية:
-1. **إعادة الإنتاج والتشخيص وإجماع الثقة (`reproduce, diagnose & consensus`):** افحص السجلات والكود الفعلي وتناقش مع الوكلاء الاختصاصيين المعنيين حتى يعطي الكل ثقته بكمال تشخيص السبب الجذري وخطة الحل (`CONFIDENCE: APPROVED`). إذا كان هناك غموض أو جدل بين المختصين حول الحل، **اسألني لحسم الأمر مع تقديم توصياتك (`توصية المدير`)**.
-2. **كتابة خطة الإصلاح التفصيلية (`.orchestrator/plans/fix-<problem-name>.md`):** اكتب خطة حل المشكلة كاملة مقسمة لمراحل وخطوات بالتفصيل الممل في مجلد `.orchestrator/plans/`.
-3. **اختبار يفشل أولاً (`qa-test-assurance`):** كلف `qa-test-assurance` بكتابة أو تشغيل **اختبار يعيد إنتاج المشكلة ويفشل أولاً (Failing Reproduction Test)** يثبت وجود الخلل.
-4. **الإصلاح الجراحي النظيف عبر العامل (`fix`):** أعطِ الأمر لـ **`worker-executor` ("العامل" — الكاتب الوحيد للمشروع)** لتنفيذ خطوات `.orchestrator/plans/fix-<problem-name>.md` بتوجيهك، ثم أعد تشغيل `qa-test-assurance` للتأكد من تحول الاختبار إلى `PASS` ودقق التعديل عبر `secops-auditor`.
+Follow these mandatory steps:
+1. **Isolated Reproduction, Diagnosis & Specialist Consensus (`reproduce, diagnose & consensus`):** Inspect logs and code paths, consulting the relevant Read-Only specialist(s) until all involved specialists grant full confidence in the root-cause diagnosis and fix plan (`CONFIDENCE: APPROVED`). If behavior is ambiguous or specialists disagree on the fix trade-off, **ask the user to settle the matter along with your explicit Manager recommendation**.
+2. **Write the Exhaustive Bug-Fix Plan (`.orchestrator/plans/fix-<problem-name>.md`):** Write the complete phased bug-fix plan in `.orchestrator/plans/`.
+3. **Failing Reproduction Test First (`qa-test-assurance`):** Dispatch `qa-test-assurance` to write or run a **failing reproduction test** that proves the defect exists.
+4. **Surgical Single-Writer Fix (`worker-executor`):** Direct **`worker-executor` ("The Worker" — sole production file writer)** to execute the steps in `.orchestrator/plans/fix-<problem-name>.md` respecting Hexagonal Architecture boundaries, then re-run `qa-test-assurance` to confirm `PASS` and audit the diff via `secops-auditor`.
