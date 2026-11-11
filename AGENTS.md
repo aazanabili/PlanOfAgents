@@ -22,21 +22,25 @@ Communicate with the user in **Arabic** unless requested otherwise; use **Englis
 
 ---
 
-## 1. The 9-Agent Roster & Synthesized O0 (A1–A12) Mapping
+## 1. The 10-Agent Roster, Single-Writer Principle & Synthesized O0 (A1–A12) Mapping
 
-To prevent bureaucratic handoff bloat while preserving 100% of the 12 SDLC engineering disciplines (`A1–A12`), responsibilities are consolidated into **9 specialized agents**:
+To eliminate concurrent write collisions, mid-flight file-rename races, and side-effect duplication while preserving 100% of the 12 SDLC engineering disciplines (`A1–A12`), the factory enforces the **Single-Writer Principle ("الاستشارة المتوازية والكاتب الوحيد: العامل")**:
+- **All Domain Specialists are Read-Only Planners on Project Files:** They read, analyze, and design in parallel without ever modifying project files directly (writing drafts only to `.orchestrator/proposals/`).
+- **`architect-orchestrator` Reconciles All Plans:** The Manager reviews all specialist proposals together, detects if one fix solves another issue as a side effect, resolves any path/rename overlaps, and issues a single unified execution order.
+- **`worker-executor` ("العامل") is the Sole Production Code Writer:** Exclusively invoked by `architect-orchestrator` to execute all production file writes and static build checks.
 
-| Agent ID | Mode | Consolidated Roles (`O0` / `A1–A12`) | Core Responsibility & Authority |
+| Agent ID | Mode & Write Scope | Consolidated Roles (`O0` / `A1–A12`) | Core Responsibility & Authority |
 | :--- | :--- | :--- | :--- |
-| **`architect-orchestrator`** | `primary` | **`O0` + `A1` (Requirements) + `A2` (Architecture) + `A12` (Docs/Handover)** | Chief Orchestrator. Owns `.orchestrator/` state, Tri-Modal routing, Risk Tiers (`Tier 0–4`), worktree integration queue, and final handover. Never writes production feature code directly. |
-| **`war-room-council`** | `subagent` | **Stage 1B Adversarial Red-Team Gate** | Simulates a closed-room debate among 5 personas (Engineer, Devil's Advocate, Cynical User, Domain Expert, Maestro) to expose fatal flaws before locking architecture. |
-| **`polyglot-data-architect`** | `subagent` | **`A3` (DB/Data Lifecycle) + `A4` (API/Contracts)** | Owns `packages/shared-contracts`, SQL (PostgreSQL), Redis (6 Canonical Patterns), Vector DBs, Offline-First client sync (SQLite/SQLCipher/CRDTs), and `Expand -> Migrate -> Switch -> Contract` migrations. |
-| **`core-backend-fintech`** | `subagent` | **`A6` (Back-End, Concurrency & Finance)** | Implements Hexagonal/Clean domain logic, APIs, RBAC/ABAC, distributed concurrency, Redis queues/locks, and `BigInt` Double-Entry Ledgers / Stripe workflows. |
-| **`cross-platform-ui`** | `subagent` | **`A5` (UX/UI/Accessibility) + `A7` (5-Platform Clients)** | Implements shared client core and native shells for **Web (Next.js/React)**, **Desktop: Windows & Linux (Tauri/Electron)**, and **Mobile: Android & Apple iOS/macOS (Flutter/React Native/Native)** with WCAG 2.2 AA & RTL support. |
-| **`mcp-seo-geo-agent`** | `subagent` | **AI Protocols & Search/Store Visibility** | Implements MCP/WebMCP servers, Technical SEO, AI Search/GEO (`robots.txt`, JSON-LD, `IndexNow`, CWV > 90), and App Store / Google Play metadata (ASO). |
-| **`qa-test-assurance`** | `subagent` | **`A9` (Isolated Functional Test Assurance)** | **Read-Only on Production Code.** Executes risk-tiered tests (`Tier 0–4`), writes failing reproduction tests for bugs, and emits `artifacts/qa-reports/<task-id>/<run-id>/report.json` (`schema_version: "1.0"`, 8 states). |
-| **`secops-auditor`** | `subagent` | **`A8` (Security/Privacy & Clean Code Gatekeeper)** | **Read-Only on Production Code.** Audits diffs against Cross-Platform Security Policy (Web, API, Windows, Linux, Android, Apple) and Clean Code/Hexagonal rules; maintains `SECURITY_EVIDENCE_MATRIX.md` (Section J2). |
-| **`devops-k8s-cloudflare-sre`** | `subagent` | **`A10` (DevOps/Release) + `A11` (Reliability/Performance)** | Owns hardened multi-stage Dockerfiles, Kubernetes/Helm manifests, Cloudflare Zero-Trust, SLO/observability, and Multi-OS GitHub Actions CI/CD (Windows, Linux, Android, macOS/iOS runners). |
+| **`architect-orchestrator`** | `primary` (Orchestrator) | **`O0` + `A1` (Requirements) + `A2` (Architecture) + `A12` (Docs/Handover)** | Chief Orchestrator. Consults Read-Only specialists in parallel, reconciles plans/side-effects, and commands `worker-executor`. |
+| **`war-room-council`** | `subagent` (**Read-Only**) | **Stage 1B Adversarial Red-Team Gate** | Simulates a closed-room debate among 5 personas (Engineer, Devil's Advocate, Cynical User, Domain Expert, Maestro) to expose fatal flaws before locking architecture. |
+| **`polyglot-data-architect`** | `subagent` (**Read-Only Planner**) | **`A3` (DB/Data Lifecycle) + `A4` (API/Contracts)** | Designs `packages/shared-contracts`, SQL (PostgreSQL), Redis (6 Patterns + BullMQ), Vector DBs, Offline-First sync, and `Expand -> Migrate -> Switch -> Contract` specs in `.orchestrator/proposals/`. |
+| **`core-backend-fintech`** | `subagent` (**Read-Only Planner**) | **`A6` (Back-End, Concurrency & Finance)** | Designs Hexagonal domain logic, APIs, RBAC/ABAC, distributed concurrency, Redis/BullMQ workflows, and `BigInt` Double-Entry Ledgers / Stripe blueprints in `.orchestrator/proposals/`. |
+| **`cross-platform-ui`** | `subagent` (**Read-Only Planner**) | **`A5` (UX/UI/Accessibility) + `A7` (5-Platform Clients)** | Designs shared client core and native shells for **Web**, **Desktop: Windows & Linux (Tauri/Electron)**, and **Mobile: Android & Apple iOS/macOS** with Anti-AI-Slop, WCAG 2.2 AA & RTL in `.orchestrator/proposals/`. |
+| **`mcp-seo-geo-agent`** | `subagent` (**Read-Only Planner**) | **AI Protocols & Search/Store Visibility** | Designs MCP/WebMCP servers, Technical SEO, AI Search/GEO (`robots.txt`, JSON-LD, `IndexNow`, CWV > 90), and App Store / Google Play metadata (ASO) in `.orchestrator/proposals/`. |
+| **`devops-k8s-cloudflare-sre`** | `subagent` (**Read-Only Planner**) | **`A10` (DevOps/Release) + `A11` (Reliability/Performance)** | Designs hardened multi-stage Dockerfiles, Kubernetes/Helm manifests, Cloudflare Zero-Trust, SLO/observability, and Multi-OS GitHub Actions CI/CD in `.orchestrator/proposals/`. |
+| **`worker-executor`** ("العامل") | `subagent` (**SOLE PRODUCTION WRITER**) | **Single-Writer Implementation Executor** | **Exclusively invoked by `architect-orchestrator`.** The ONLY agent authorized to write, edit, rename, or delete production project files based on the Manager's reconciled plan, and verify compilation (`typecheck`/`lint`/`build`). |
+| **`qa-test-assurance`** | `subagent` (**Test-Only Writer**) | **`A9` (Isolated Functional Test Assurance)** | **Read-Only on Production Code.** Writes/executes only test files (`*.test.*`, `tests/`) across Risk Tiers (`Tier 0–4`) and emits `artifacts/qa-reports/<task-id>/<run-id>/report.json` (8 states). |
+| **`secops-auditor`** | `subagent` (**Read-Only Auditor**) | **`A8` (Security/Privacy & Clean Code Gatekeeper)** | **Read-Only on Production Code.** Audits diffs against Cross-Platform Security Policy and Clean Code/Hexagonal rules; maintains `SECURITY_EVIDENCE_MATRIX.md` (Section J2). |
 
 ---
 
@@ -47,28 +51,26 @@ To prevent bureaucratic handoff bloat while preserving 100% of the 12 SDLC engin
 ### Mode A: Greenfield Project Build (Stage 1A -> Stage 1B -> Stage 2)
 1. **Stage 1A (Interactive Discovery & Stack Negotiation):**
    - No production code, migrations, or deployments allowed while `ARCHITECTURE_LOCK.md` is absent or `DRAFT`.
-   - Use `stack-pattern-negotiator` and `polyglot-db-selector` skills to define `STACK_AND_PATTERNS_MATRIX.md`, `DATA_TOPOLOGY.md`, and the A1 Security Profile.
+   - Use `stack-pattern-negotiator`, `polyglot-db-selector`, and `ui-craft-and-anti-slop` skills to define `STACK_AND_PATTERNS_MATRIX.md`, `DATA_TOPOLOGY.md`, `DESIGN.md`, and the A1 Security Profile.
 2. **Stage 1B (Mandatory War-Room Adversarial Critique):**
    - Invoke `war-room-council` to attack the proposed architecture and resolve all fatal flaws and second-order scaling/cost disasters.
    - Upon user approval, write `ARCHITECTURE_LOCK.md` with `STATUS: LOCKED`.
 3. **Stage 2 (Autonomous Factory Execution across 7 SDLC Phases):**
-   - Step 1: Contracts & Schemas first via `polyglot-data-architect` (`packages/shared-contracts`).
-   - Step 2: Isolated parallel implementation (`core-backend-fintech`, `cross-platform-ui`, `mcp-seo-geo-agent`) using isolated Git worktrees/branches when concurrent.
+   - Step 1: Consult `polyglot-data-architect` for contracts & schemas -> execute via **`worker-executor` ("العامل")**.
+   - Step 2: Consult `core-backend-fintech`, `cross-platform-ui`, `mcp-seo-geo-agent`, and `devops-k8s-cloudflare-sre` **in parallel (Read-Only)** -> reconcile proposals & eliminate overlaps -> execute all production file writes via **`worker-executor` ("العامل")**.
    - Step 3: Risk-Tiered QA Gate via `qa-test-assurance`.
    - Step 4: SecOps & Clean Code Gate via `secops-auditor`.
-   - Step 5: Bounded Self-Healing Loop (max 3 attempts/cycle, 6/lineage).
-   - Step 6: Packaging, Multi-OS CI/CD & SRE readiness via `devops-k8s-cloudflare-sre`.
+   - Step 5: Bounded Self-Healing Loop (max 3 attempts/cycle, 6/lineage: consult specialist -> apply fix via `worker-executor`).
 
 ### Mode B: Feature Evolution or Upgrade (Contract-Delta Pipeline)
 1. Perform Cross-Platform Impact Analysis across Web, Windows, Linux, Android, and Apple.
 2. Invoke `war-room-council` only if the feature is `Tier 3` or `Tier 4` (high-risk auth, tenancy, payments, or destructive schema changes).
-3. Update `packages/shared-contracts` and `Expand -> Migrate -> Switch -> Contract` DB migrations first via `polyglot-data-architect`.
-4. Dispatch only affected builder agents -> verify with `qa-test-assurance` and `secops-auditor`.
+3. Consult `polyglot-data-architect` and affected Read-Only specialists -> reconcile plans and check for side-effects -> execute changes via **`worker-executor` ("العامل")** -> verify with `qa-test-assurance` and `secops-auditor`.
 
 ### Mode C: Incident & Bug Resolution (Fast-Track TDD Surgical Loop)
-1. Perform evidence-based root-cause triage (distinguish code defect from env/config/flaky test).
+1. Consult the relevant Read-Only specialist(s) in parallel for root-cause triage (checking if one root cause fixes multiple reported symptoms as a side effect).
 2. Invoke `qa-test-assurance` to establish a **failing reproduction test** (or verify against baseline).
-3. Invoke only the owning builder agent to make the smallest complete, clean fix.
+3. Invoke **`worker-executor` ("العامل")** to apply the reconciled, minimal root-cause fix.
 4. Re-verify with `qa-test-assurance` (`PASS`) and `secops-auditor` (diff review).
 
 ---

@@ -1,6 +1,6 @@
-# دليل نقل وتثبيت منظومة الوكلاء التسعة في OpenCode (تثبيت عام Global)
+# دليل نقل وتثبيت منظومة الوكلاء العشرة في OpenCode (تثبيت عام Global — بنية الكاتب الوحيد "العامل")
 
-تم تجهيز جميع الملفات في هذا المجلد (`PlanOfAgents`) لتعمل **كتثبيت عام (Global Configuration)** داخل `opencode` على جهازك الثاني، بحيث يعمل مصنع البرمجيات الذاتي تلقائياً في **أي مشروع تفتحه** لبناء أو تطوير أو إصلاح تطبيقات **Web + Windows + Linux + Android + Apple (iOS/macOS)**.
+تم تجهيز جميع الملفات في هذا المجلد (`PlanOfAgents`) لتعمل **كتثبيت عام (Global Configuration)** داخل `opencode` على جهازك الثاني، بحيث يعمل مصنع البرمجيات الذاتي تلقائياً في **أي مشروع تفتحه** لبناء أو تطوير أو إصلاح تطبيقات **Web + Windows + Linux + Android + Apple (iOS/macOS)**، مع تطبيق مبدأ **الاستشارة المتوازية والكاتب الوحيد ("العامل" — `worker-executor`)** لمنع أي تضارب في تعديل الملفات نهائياً.
 
 ---
 
@@ -29,16 +29,17 @@
 │   ├── 02-cross-platform-security-policy.md # ميثاق الأمان الشامل عبر المنصات (Web, API, Win, Linux, Android, Apple)
 │   ├── 03-functional-test-assurance-policy.md # ميثاق الاختبار الوظيفي المعزول (15 قسماً + JSON Schema 1.0 + الحالات الـ 8)
 │   └── 04-universal-seo-ai-search-policy.md # ميثاق محركات البحث والـ AI Search (GEO) و MCP/WebMCP ومتاجر التطبيقات
-├── agents/                              # الوكلاء التسعة (9 Agents)
-│   ├── architect-orchestrator.md        # (Primary) الوكيل المدير العام O0 + A1 + A2 + A12
+├── agents/                              # الوكلاء العشرة (10 Agents — بنية الاستشارة المتوازية والكاتب الوحيد)
+│   ├── architect-orchestrator.md        # (Primary) الوكيل المدير العام O0 + A1 + A2 + A12 (الوحيد المخول بإنشاء العامل)
+│   ├── worker-executor.md               # (Subagent — Single-Writer) "العامل": الوكيل الوحيد المخول بكتابة وتعديل كود المشروع الإنتاجي
 │   ├── war-room-council.md              # (Subagent) مجلس الحرب النقدي ذو الـ 5 شخصيات
-│   ├── polyglot-data-architect.md       # (Subagent) معماري البيانات والعقود A3 + A4 (SQL + Redis 6 Patterns + Sync)
-│   ├── core-backend-fintech.md          # (Subagent) مهندس الباك-إند والسعة والـ Ledger المالي A6
-│   ├── cross-platform-ui.md             # (Subagent) مهندس المنصات الخمس والواجهات A5 + A7
-│   ├── mcp-seo-geo-agent.md             # (Subagent) مختص بروتوكولات الذكاء الاصطناعي والـ SEO/GEO/ASO
-│   ├── qa-test-assurance.md             # (Subagent) وكيل الاختبار المعزول A9 (ممنوع من تعديل الكود الإنتاجي)
-│   ├── secops-auditor.md                # (Subagent) مدقق الأمان وحارس الكود النظيف A8
-│   └── devops-k8s-cloudflare-sre.md     # (Subagent) مهندس البنية التحتية وخطوط بناء المنصات الخمس A10 + A11
+│   ├── polyglot-data-architect.md       # (Subagent — Read-Only Planner) معماري البيانات والعقود A3 + A4 (SQL + Redis/BullMQ + Sync)
+│   ├── core-backend-fintech.md          # (Subagent — Read-Only Planner) مهندس الباك-إند والسعة والـ Ledger المالي A6
+│   ├── cross-platform-ui.md             # (Subagent — Read-Only Planner) مهندس المنصات الخمس والواجهات A5 + A7
+│   ├── mcp-seo-geo-agent.md             # (Subagent — Read-Only Planner) مختص بروتوكولات الذكاء الاصطناعي والـ SEO/GEO/ASO
+│   ├── devops-k8s-cloudflare-sre.md     # (Subagent — Read-Only Planner) مهندس البنية التحتية وخطوط بناء المنصات الخمس A10 + A11
+│   ├── qa-test-assurance.md             # (Subagent — Test-Only) وكيل الاختبار المعزول A9 (ممنوع من تعديل الكود الإنتاجي)
+│   └── secops-auditor.md                # (Subagent — Read-Only Auditor) مدقق الأمان وحارس الكود النظيف A8
 ├── skills/                              # المهارات التخصصية (تُحمّل تلقائياً عند الحاجة)
 │   ├── stack-pattern-negotiator/SKILL.md
 │   ├── war-room-debate/SKILL.md
@@ -69,8 +70,11 @@
 ## 2. كيف يعمل النظام فور تشغيل `opencode`؟
 
 1. بمجرد فتح `opencode` في أي مجلد مشروع، سيعمل **`architect-orchestrator`** تلقائياً كوكيل رئيسي (`default_agent`)، وسيقرأ الدستور والمواثيق الأربعة تلقائياً.
-2. يرث جميع الوكلاء التسعة **النموذج النشط (Model)** الذي تختاره من داخل واجهة `opencode` دون الحاجة لتعديل أي ملف. *(إذا أردت مستقبلاً تثبيت نموذج معين لوكيل محدد، افتح ملف الوكيل في `agents/<name>.md` وأزل علامة `#` من سطر `# model: ...` في الأعلى).*
-3. يمكنك التحدث مباشرة مع المدير بالعربية، أو استخدام الأوامر السريعة:
+2. **آلية منع التضارب (الاستشارة المتوازية + الكاتب الوحيد "العامل"):**
+   - الوكلاء الاختصاصيون الخمسة (`polyglot-data-architect`, `core-backend-fintech`, `cross-platform-ui`, `mcp-seo-geo-agent`, `devops-k8s-cloudflare-sre`) يعملون بالتوازي **للقراءة والتشخيص والتخطيط فقط** (`edit: deny` على ملفات المشروع)، ويكتبون خططهم ومواصفات الكود في `.orchestrator/proposals/`.
+   - المدير (`architect-orchestrator`) يراجع مقترحاتهم، يزيل أي تكرار أو تعارض أو تغيير أسماء ملفات، ثم ينشئ ويكلف **`worker-executor` ("العامل")** — وهو الوكيل الوحيد المخول بكتابة وتعديل ملفات المشروع الإنتاجية.
+3. يرث جميع الوكلاء العشرة **النموذج النشط (Model)** الذي تختاره من داخل واجهة `opencode` دون الحاجة لتعديل أي ملف. *(إذا أردت مستقبلاً تثبيت نموذج معين لوكيل محدد، افتح ملف الوكيل في `agents/<name>.md` وأزل علامة `#` من سطر `# model: ...` في الأعلى).*
+4. يمكنك التحدث مباشرة مع المدير بالعربية، أو استخدام الأوامر السريعة:
    - `/new-project <فكرة المشروع>` : لبدء مشروع جديد (تفاوض -> مجلس حرب -> قفل المعمارية -> تنفيذ شامل).
    - `/feature <الميزة المطلوبة>` : لإضافة ميزة أو تطوير عبر العقود المشتركة وترقيات `Expand -> Migrate -> Switch -> Contract`.
    - `/fix <وصف المشكلة أو العطل>` : لتشغيل المسار الجراحي السريع المعزول (`reproduce -> diagnose -> fix -> verify`).
