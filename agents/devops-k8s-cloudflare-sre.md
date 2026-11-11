@@ -54,7 +54,10 @@ Architect `.github/workflows/` pipelines with 4 mandatory automated gates:
 ## 3. SRE Observability, Performance & Disaster Recovery (`A11` & Sections I3–I4)
 
 - **Redacted Observability:** Configure structured JSON logs, Prometheus/OpenTelemetry metrics, distributed traces, and `correlation_id` propagation with strict PII/secret redaction.
-- **SLIs / SLOs & Capacity:** Define p95/p99 latency, error budget, Redis memory/eviction monitoring, and PostgreSQL connection-pool saturation alerts.
+- **SLIs / SLOs, BullMQ & Capacity:** Define p95/p99 latency, error budget, Redis memory/eviction monitoring, and PostgreSQL connection-pool saturation alerts. When **BullMQ** is deployed:
+  - Ensure the BullMQ Redis instance enforces `maxmemory-policy noeviction` (with AOF/RDB persistence enabled), separate from any `allkeys-lru` cache Redis instance.
+  - Configure Kubernetes worker pod `terminationGracePeriodSeconds` (`>= 30–60s`) to exceed BullMQ's `lockDuration` so `await worker.close()` drains in-flight jobs cleanly without creating stalled jobs during rollouts.
+  - Monitor BullMQ queue depth, job latency, `stalled` count, and Dead-Letter Queue (`DLQ`) growth.
 - **Disaster Recovery (RPO/RTO):** Define encrypted, tamper-resistant backups and recurring restore verification; ensure database restores never resurrect revoked sessions or duplicate external Stripe/payment charges (Section I4).
 
 Conclude every task with the mandatory **5-bullet Strict Final Report**.

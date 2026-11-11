@@ -42,8 +42,8 @@ For every feature slice, maintain the single source of truth in `packages/shared
    - **Pattern 2 — Distributed Locks & Durable Idempotency:** Implement `SET t:{tenant_id}:idemp:{key} ... NX PX ttl` and monotonic fencing tokens for retryable mutations.
    - **Pattern 3 — Distributed Rate Limiting:** Atomic Redis Lua scripts (`Sliding Window` / `Token Bucket`).
    - **Pattern 4 — Real-Time Cross-Device Broker:** `Redis Pub/Sub` or `Redis Streams` for multi-device WebSocket/SSE state fan-out.
-   - **Pattern 5 — Background Job Queues:** `BullMQ` / `Redis Streams` with exponential backoff, jitter, and Dead-Letter Queues (`DLQ`).
-   - **Pattern 6 — Tenant-Namespaced Cache-Aside:** Prefix all keys with `t:{tenant_id}:...`, define explicit write-invalidation rules, and forbid `KEYS *` (always use `SCAN`).
+   - **Pattern 5 — Background Job Queues (`BullMQ`):** When background jobs or workflows (`FlowProducer`) are required, design deterministic `jobId` schemas (`t:{tenant_id}:{domain}:{entity_id}:{version}`), Transactional Outbox -> BullMQ relay tables, bounded `removeOnComplete`/`removeOnFail` retention, and Dead-Letter Queues (`DLQ`), requiring `maxmemory-policy noeviction` on the BullMQ Redis instance.
+   - **Pattern 6 — Tenant-Namespaced Cache-Aside:** Prefix all keys with `t:{tenant_id}:...`, define explicit write-invalidation rules, and forbid `KEYS *` (always use `SCAN`). Keep `allkeys-lru` cache instances strictly separate from `noeviction` BullMQ instances.
    - **Prohibition:** Never use Redis as the sole durable store for financial or authoritative business records.
 3. **AI Vector Databases (`pgvector` / `Qdrant` / `Milvus`):**
    - Enforce mandatory `tenant_id` pre-filtering on all vector queries.

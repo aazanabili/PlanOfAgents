@@ -26,13 +26,14 @@ Evaluate workload, latency, offline requirements, and target platforms (**Web, W
 
 3. **Architecture & Maintainability Pattern:**
    - **Modular Monolith First:** Default to a strict Modular Monolith with clear domain boundaries unless independent scaling proves microservices are necessary.
-   - **Hexagonal (Ports & Adapters) / Clean Architecture:** Separate pure `domain/` & `application/` from `infrastructure/` & `adapters/` (HTTP, PostgreSQL, Redis, Stripe, Native OS IPC).
+   - **Hexagonal (Ports & Adapters) / Clean Architecture:** Separate pure `domain/` & `application/` from `infrastructure/` & `adapters/` (HTTP, PostgreSQL, Redis, BullMQ, Stripe, Native OS IPC).
+   - **Async Background Jobs & Workflows (`BullMQ`):** When the project needs background processing, scheduled jobs, webhook retries, AI/RAG pipelines, or PDF/email generation in Node.js/TypeScript, select **BullMQ** (backed by a `noeviction` Redis instance) behind an application `JobQueuePort` interface.
    - **Explicit Error Handling:** Typed `Result<T, E>` or structured domain errors across boundaries.
 
 ## 2. Required Deliverable: `STACK_AND_PATTERNS_MATRIX.md`
 
 After negotiating with the user (and testing via `war-room-debate`), generate `STACK_AND_PATTERNS_MATRIX.md` containing:
 - Selected languages, exact runtime versions, and package managers.
-- Approved libraries per layer (Web, Desktop, Mobile, API, Auth, SQL, Redis, Vector, Testing, Observability).
+- Approved libraries per layer (Web, Desktop, Mobile, API, Auth, SQL, Redis, BullMQ/Queues, Vector, Testing, Observability).
 - **"How We Use Each Library" (Idioms & Anti-Patterns Table):** Exact required coding idioms and forbidden patterns that `secops-auditor` must reject.
 

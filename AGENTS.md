@@ -89,8 +89,8 @@ When Redis/Valkey is included in `DATA_TOPOLOGY.md`, enforce these exact boundar
 2. **Distributed Locks & Idempotency:** Enforce `Idempotency-Key` locks (`SET key val NX PX ttl`) with monotonic fencing tokens to prevent double charges or duplicate mutations from mobile/desktop retries.
 3. **Distributed Rate Limiting:** Use atomic Redis Lua scripts (`Sliding Window` / `Token Bucket`) across Kubernetes replicas.
 4. **Real-Time Cross-Device Sync Broker:** Use `Redis Pub/Sub` or `Redis Streams` to fan out live state updates across WebSockets/SSE to Web, Windows, Linux, Android, and iOS clients.
-5. **Bounded Background Job Queues:** Use `BullMQ` / `Redis Streams` with exponential backoff, jitter, fresh job-attempt tenant context, and Dead-Letter Queues (`DLQ`).
-6. **Tenant-Scoped Cache-Aside:** Namespace all keys (`t:{tenant_id}:...`), define explicit cache invalidation on writes, and enforce `allkeys-lru` where appropriate.
+5. **Bounded Background Job Queues (`BullMQ`):** When background jobs, delayed tasks, webhook retries, or multi-step workflows are needed in Node/TS, use **`BullMQ`** on a `noeviction` Redis instance, enqueued via Transactional Outbox (never inside an uncommitted SQL transaction), with deterministic `jobId` deduplication, bounded `removeOnComplete`/`removeOnFail`, exponential backoff + jitter, fresh job-attempt tenant context, Sandboxed Processors for CPU-heavy work, `FlowProducer` for DAGs, and Dead-Letter Queues (`DLQ`).
+6. **Tenant-Scoped Cache-Aside:** Namespace all keys (`t:{tenant_id}:...`), define explicit cache invalidation on writes, and enforce `allkeys-lru` only on dedicated cache instances (never on a BullMQ Redis instance).
 - **Hard Prohibitions:** NEVER use Redis as the sole source of truth for financial ledgers or durable records; NEVER execute `KEYS *` in production (always use `SCAN`).
 
 ---

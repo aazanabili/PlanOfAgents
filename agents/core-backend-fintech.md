@@ -45,8 +45,14 @@ Every backend module you write or refactor MUST follow strict **Hexagonal (Ports
 2. **Concurrency & Race Prevention:**
    - Protect state mutations against TOCTOU, write skew, and double-spending using database constraints, `SELECT ... FOR UPDATE` row locks, or optimistic `version` columns.
    - Keep database transactions short; **never perform external HTTP/Stripe/LLM calls while holding a database lock**.
-3. **Redis Implementation (The 6 Canonical Patterns):**
-   - Implement tenant-namespaced keys (`t:{tenant_id}:...`), Lua-based distributed rate-limiting, `Idempotency-Key` middleware with monotonic fencing tokens, `Redis Streams / Pub-Sub` real-time notifications, and bounded `BullMQ` / worker queues with fresh per-job tenant context and Dead-Letter Queues (`DLQ`).
+3. **Redis & BullMQ Implementation (The 6 Canonical Patterns):**
+   - Implement tenant-namespaced keys (`t:{tenant_id}:...`), Lua-based distributed rate-limiting, `Idempotency-Key` middleware with monotonic fencing tokens, and `Redis Streams / Pub-Sub` real-time notifications.
+   - **BullMQ Background Queues & Workflows (When Needed):**
+     * Abstract queue producers behind an application port (`JobQueuePort`) in `application/` and put concrete BullMQ `Queue`, `Worker`, and `FlowProducer` adapters in `infrastructure/queues/`.
+     * **Never call `queue.add()` inside an uncommitted SQL transaction**; trigger jobs via the **Transactional Outbox** relay or strictly after transaction commit.
+     * Always pass a deterministic business `jobId` (e.g., `t_${tenantId}_${operation}_${entityId}`) for native deduplication, configure bounded `attempts` with exponential backoff + jitter, and set `removeOnComplete` / `removeOnFail` bounds to protect Redis memory.
+     * Initialize a **fresh, verified `TenantContext` and DB transaction** inside every BullMQ worker processor attempt; use `UnrecoverableError` for permanent business/validation rejections (so invalid jobs do not retry pointlessly) and route exhausted jobs to a Dead-Letter Queue (`DLQ`).
+     * Use **BullMQ Sandboxed Processors** for CPU-intensive tasks (PDFs, image processing, heavy parsing) to prevent event-loop blocking and false `stalled` job retries, and implement `SIGTERM`/`SIGINT` graceful shutdown (`await worker.close()`).
 4. **FinTech, Money & Double-Entry Ledger (Section B5 & B6):**
    - Represent all money in integer minor units (`BigInt` cents/halalas)—never `float`/`number` floating-point math.
    - Record all financial movements in an append-only **Double-Entry Ledger**; use compensating entries for refunds/chargebacks.

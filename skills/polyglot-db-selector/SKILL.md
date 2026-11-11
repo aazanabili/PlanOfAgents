@@ -24,11 +24,24 @@ Use this skill when designing, migrating, or querying SQL, Redis, NoSQL, Vector 
 2. **Distributed Locks & Durable Idempotency:** Use `SET t:{tenant_id}:idemp:{key} payload_hash NX PX 86400000` with monotonic fencing tokens to prevent duplicate mutations or double charges from mobile retries.
 3. **Atomic Distributed Rate Limiting:** Execute `Sliding Window` or `Token Bucket` checks via atomic Redis Lua scripts.
 4. **Real-Time Multi-Device Sync Broker:** Use `Redis Pub/Sub` or `Redis Streams` to broadcast live events across WebSocket/SSE nodes to connected Windows, Linux, Android, iOS, and Web clients.
-5. **Bounded Background Queues (`BullMQ` / Streams):** Offload PDF generation, emails,IndexNow pings, and AI jobs with exponential backoff, jitter, fresh per-attempt tenant context, and a Dead-Letter Queue (`DLQ`).
-6. **Tenant-Scoped Cache-Aside:** Prefix every cache key with `t:{tenant_id}:...`, invalidate explicitly on write, and configure `allkeys-lru` for cache partitions.
+5. **Bounded Background Queues (`BullMQ` / Streams):** Offload PDF generation, emails, `IndexNow` pings, webhook retries, and AI/RAG jobs using **BullMQ** (see Section 4 below for the 7 mandatory BullMQ laws).
+6. **Tenant-Scoped Cache-Aside:** Prefix every cache key with `t:{tenant_id}:...`, invalidate explicitly on write, and configure `allkeys-lru` **strictly on the dedicated Cache Redis instance** (never on the BullMQ Redis instance).
 
 ## 3. Cross-Store Sync (Transactional Outbox) & Safe Migrations
 
-- **Transactional Outbox:** Never dual-write to PostgreSQL and Redis/Vector/NoSQL inside an HTTP handler. Commit the entity + `outbox_events` row atomically in PostgreSQL, then relay idempotently via a background worker.
+- **Transactional Outbox:** Never dual-write to PostgreSQL and Redis/BullMQ/Vector/NoSQL inside an HTTP handler. Commit the entity + `outbox_events` row atomically in PostgreSQL, then relay idempotently to BullMQ / Vector DB / Redis via a background relay.
 - **Zero-Downtime Migration Protocol (`Expand -> Migrate -> Switch -> Contract`):** Never drop or rename active columns in a single release while older mobile/desktop apps are in the wild.
+
+## 4. Production BullMQ Architecture (When & How to Use BullMQ)
+
+Use **BullMQ** whenever a Node.js/TypeScript backend requires background jobs, delayed execution, cron/repeatable schedules, webhook processing, multi-step workflows (`FlowProducer`), or rate-limited external API calls (for Python `uv` services use `ARQ`/`Celery`; for Rust `cargo` services use `Apalis`/`Redis Streams`).
+
+Whenever BullMQ is used, enforce these **7 Mandatory Production Laws**:
+1. **Redis `noeviction` Isolation (Critical):** BullMQ **MUST** run on a Redis/Valkey instance configured with `maxmemory-policy noeviction`. Never run BullMQ on a shared Redis instance with `allkeys-lru` or `volatile-*` eviction, as Redis will silently evict BullMQ lock/job keys under memory pressure and corrupt queues. If caching needs `allkeys-lru`, provision a separate Redis instance/deployment for Cache vs. BullMQ.
+2. **Never Enqueue Inside an Uncommitted DB Transaction:** Never call `queue.add()` before the PostgreSQL transaction commits (a fast BullMQ worker can pick up the job in `<2ms` before `COMMIT` finishes and fail with missing rows, or execute a job whose DB transaction later rolled back). Use the **Transactional Outbox** or strictly post-commit hooks.
+3. **Deterministic `jobId` Deduplication & Fresh Tenant Context:** Always supply a deterministic business `jobId` (e.g., `{ jobId: \`t_\${tenantId}_invoice_\${invoiceId}_v\${version}\` }`) so duplicate enqueue attempts are deduplicated natively. Validate payload schema (Zod/TypeBox) and initialize a **fresh, isolated `TenantContext` and DB transaction** inside every job attempt—never trust stale serialized roles.
+4. **Memory Hygiene (`removeOnComplete` / `removeOnFail`) & DLQ:** Never leave completed or failed job hashes in Redis indefinitely. Configure bounded retention (`removeOnComplete: { age: 3600, count: 1000 }`, `removeOnFail: { age: 86400, count: 5000 }`), bounded `attempts` (`3–5`) with exponential backoff + jitter, and route permanently exhausted jobs (`UnrecoverableError` or max attempts reached) to an audited **Dead-Letter Queue (`DLQ`)**.
+5. **Sandboxed Processors for CPU-Heavy Work:** Execute CPU-intensive tasks (PDF rendering, image/video processing, crypto, large parsing) in BullMQ **Sandboxed Processors** (isolated worker threads/child processes) so the Node.js event loop never stalls lock heartbeats (preventing false `stalled` job re-executions).
+6. **DAG Workflows via `FlowProducer`:** For multi-step pipelines (e.g., `Parse Upload -> Generate Embeddings -> Upsert Vector Store -> Send Push Notification`), use BullMQ's atomic **`FlowProducer`** parent-child dependencies rather than fragile ad-hoc nested `queue.add()` chains.
+7. **Graceful Shutdown (`worker.close()`):** Handle `SIGTERM`/`SIGINT` by calling `await worker.close()` and `await queue.close()` so active jobs finish cleanly and release locks before Kubernetes terminates the container (`terminationGracePeriodSeconds`).
 
