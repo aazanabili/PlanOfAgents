@@ -15,8 +15,17 @@ Use this skill when designing, migrating, or querying SQL, Redis, NoSQL, Vector 
 | **Core Identity, Tenancy, Billing & Double-Entry Ledger** | **PostgreSQL** (Primary SQL) | `Serializable` or `SELECT ... FOR UPDATE` row locks; `BigInt` minor units for money; Row-Level Security (RLS) + Composite FKs with `tenant_id`. |
 | **In-Memory Speed, Locks, Sessions, Rate-Limiting, Queues, Pub/Sub** | **Redis / Valkey** | Enforce the **6 Canonical Redis Patterns** below; namespace keys `t:{tenant_id}:...`; never use as sole financial authority; forbid `KEYS *`. |
 | **AI Embeddings, Semantic Search & Hybrid RAG (<10M vectors)** | **PostgreSQL (`pgvector`)** | Transactional with relational metadata; HNSW index; mandatory `WHERE tenant_id = $1` pre-filtering. |
-| **Massive-Scale AI Vector Search (>10M–1B+ vectors)** | **Qdrant** or **Milvus** | Payload index on `tenant_id`; Scalar/Binary Quantization; Transactional Outbox sync from PostgreSQL. |
-| **Offline-First Client Persistence (Win/Linux/Android/iOS/Web)** | **SQLite (`SQLCipher`) / IndexedDB** | Hardware-backed encryption key (DPAPI / libsecret / Keystore / Keychain); causal version checks; financial actions remain `PENDING_VERIFICATION` offline. |
+| **Massive-Scale AI Vector Search (>10M–1B+ vectors)** | **Qdrant** (Rust) or **Milvus** | Payload index on `tenant_id`; Scalar/Binary Quantization; Transactional Outbox sync from PostgreSQL. |
+| **Offline-First Client Persistence & Local-First Sync (Win/Linux/Android/iOS/Web)** | **SQLite (`SQLCipher`) / `PGlite` (Wasm Postgres) / `Turso (libSQL)`** synced via **`PowerSync`**, **`ElectricSQL`**, **`Rocicorp Zero`**, or **`Loro` / `Yjs` (CRDTs)** | Hardware-backed encryption key (DPAPI / libsecret / Keystore / Keychain); tenant-scoped sync buckets/shapes; causal version checks; financial actions remain `PENDING_VERIFICATION` offline. |
+
+## 1B. Modern Local-First & Offline Sync Engine Selection
+
+When the application requires instant `<1ms` local reads/writes and seamless offline-to-online synchronization across Web, Windows, Linux, Android, and Apple:
+1. **`ElectricSQL` (Postgres $\rightarrow$ Client SQLite / `PGlite`):** Best for streaming partial Postgres "shapes" over standard HTTP/CDN to local client SQLite or in-browser/desktop **`PGlite`** (real PostgreSQL compiled to WebAssembly).
+2. **`PowerSync` (Bidirectional Postgres $\leftrightarrow$ SQLite across Mobile & Desktop):** Best for production cross-platform apps (Flutter, React Native, KMP, Tauri, Web) needing strict user/tenant sync bucket rules and offline write queues backed by SQLite.
+3. **`Rocicorp Zero`:** Best for reactive, zero-latency relational queries on the client with server-authoritative conflict resolution.
+4. **`Turso / libSQL` (Embedded SQLite Replicas):** Best when desktop/mobile/edge nodes need embedded local SQLite replicas with automatic background sync and native vector search.
+5. **`Loro` (Rust CRDTs) / `Yjs` / `Automerge`:** Best for multi-user real-time collaborative documents, canvases, or conflict-free concurrent field merging.
 
 ## 2. The 6 Canonical Redis Patterns
 
