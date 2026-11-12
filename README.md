@@ -1,6 +1,6 @@
 # OpenCode Project-Ready Configuration Package (10 Custom Factory Agents + 4 Preserved Built-In Agents)
 
-All files and folders in this repository are organized in the **exact Project-Local structure** so you can **select all and copy-paste them directly into the root folder of any specific project** where you want `opencode` to run the **Contract-Driven Autonomous Software Factory** across **Web + Windows + Linux + Android + Apple (iOS/macOS)**.
+Copy **`opencode.json`**, **`AGENTS.md`**, and **`.opencode/`** into the root of the target project. Do not copy this `README.md` or `.git/`. The tree below matches the files in this repository. OpenCode then runs the **Contract-Driven Autonomous Software Factory** across **Web + Windows + Linux + Android + Apple (iOS/macOS)**.
 
 ---
 
@@ -10,11 +10,11 @@ Simply copy **`opencode.json`**, **`AGENTS.md`**, and the **`.opencode/`** folde
 
 ```text
 <Your-Project-Root>/
-├── opencode.json                        # Project config, default_agent, preserved built-in agents (build, plan, general, explore), and V2 permissions
+├── opencode.json                        # default_agent, instructions 01+02, policies, global permissions, built-in agent overrides
 ├── AGENTS.md                            # Project Constitution & Non-Compactable Policy Packet (v3.0)
 └── .opencode/                           # Hidden OpenCode project folder containing all agents, skills, commands, and rules
     ├── rules/
-    │   ├── 01-clean-code-policy.md          # Clean Code & Hexagonal Architecture Policy (22 Sections + 7-Day Dependency Cooldown)
+    │   ├── 01-clean-code-policy.md          # Clean Code & Hexagonal Architecture Policy (sections 0–22, including the 7-day dependency cooldown)
     │   ├── 02-cross-platform-security-policy.md # Cross-Platform Security Policy (Web, API, Win, Linux, Android, Apple)
     │   ├── 03-functional-test-assurance-policy.md # Isolated Functional QA Policy (15 Sections + JSON Schema 1.0 + 8 States)
     │   └── 04-universal-seo-ai-search-policy.md # Universal SEO, AI Search (GEO), MCP/WebMCP & App Store (ASO) Policy
@@ -56,21 +56,26 @@ Simply copy **`opencode.json`**, **`AGENTS.md`**, and the **`.opencode/`** folde
         ├── audit.md                         # /audit       (Full QA & AppSec Red-Team audit gate)
         ├── release.md                       # /release     (Pre-flight verification & release packaging)
         ├── resume.md                        # /resume      (Resume in-progress or interrupted plan)
-        └── war-room.md                      # /war-room    (5-persona adversarial decision battle)
+        └── war-room.md                      # /war-room    (child session: agent war-room-council, subagent: true)
 ```
 
 ### Keeping Agent Configs Out of Git (`.gitignore`)
 If you want to use this agent system inside a project **without committing agent configuration files to that project's Git repository**, add these lines to your target project's `.gitignore` (or `.git/info/exclude`):
 
+This package does not ship a `.gitignore`. The block below is a suggestion for the **target** project only.
+
 ```gitignore
 # OpenCode Local Agent Factory & Orchestrator Artifacts
 .opencode/
 .orchestrator/
+.worktrees/
 opencode.json
 AGENTS.md
 artifacts/qa-reports/
 artifacts/secops-reports/
 ```
+
+`.worktrees/` is created by the orchestrator's worktree protocol (`git worktree add .worktrees/<task>-<agent> HEAD`). `.orchestrator/` already covers plans (`.orchestrator/plans/`) and repair counters (`.orchestrator/state/<lineage>.json`).
 
 ---
 
@@ -97,16 +102,16 @@ flowchart TD
     end
 
     subgraph PlanFolder ["3. Central Plan of Record"]
-        PlanDoc["📋 .orchestrator/plans/<name>.md<br>• Specialist Confidence Matrix (CONFIDENCE: APPROVED)<br>• Phased & Atomic Steps [x]<br>• Explicit File Manifest"]
+        PlanDoc["📋 .orchestrator/plans/name.md<br>• Status APPROVED_FOR_EXECUTION<br>• Sign-off, file manifest, phases, Live Plan Revision Log"]
     end
 
     subgraph ExecutionLayer ["4. Single-Writer Execution (The Worker)"]
-        Worker["🔨 worker-executor (Sole Production Writer — Flash Tier)<br>• Executes plan steps phase-by-phase<br>• Runs typecheck, lint, and build"]
+        Worker["🔨 worker-executor (Sole Production Writer — Flash Tier)<br>• Executes only the instructed Phase N<br>• Preflight: typecheck, Biome/Oxlint/ESLint, Ruff/ty/Pyright, cargo clippy/check, incremental build"]
     end
 
     subgraph VerificationLayer ["5. Isolated Quality & Security Gates"]
-        QA["🧪 qa-test-assurance (Test-Only Writer — Flash Tier)<br>• Multi-platform tests (*.test.*, *_test.go, test_*.py, src/test/*)<br>• Emits artifacts/qa-reports/<task-id>/<run-id>/report.json"]
-        SecOps["🛡️ secops-auditor (Read-Only Auditor — Pro Tier)<br>• Audits diffs against Clean Code & OWASP<br>• Maintains SECURITY_EVIDENCE_MATRIX.md"]
+        QA["🧪 qa-test-assurance (Test-Only Writer — Flash Tier)<br>• Test-file allowlist in section 3.1<br>• Emits artifacts/qa-reports/task-id/run-id/report.json<br>• 8 statuses: STALE through PASS"]
+        SecOps["🛡️ secops-auditor (Read-Only Auditor — Pro Tier)<br>• Audits against rules 01 and 02<br>• Verdicts: confirmed, needs_validation, rejected, hardening_note<br>• Maintains SECURITY_EVIDENCE_MATRIX.md"]
     end
 
     User <-->|"Natural dialogue, Clarifications & Approval"| Manager
@@ -125,27 +130,61 @@ flowchart TD
 
 ## 3. Permission & Responsibility Matrix
 
-Every agent's file system, shell execution, subagent invocation, and user interaction rights are strictly bounded in `.opencode/agents/*.md` and enforced via `opencode.json` (OpenCode V2 last-matching-rule-wins). The config loads universal clean code and cross-platform security rules via `instructions` (`01` and `02`), while domain-specific policies (`03` and `04`) are scoped to their respective agents (`qa-test-assurance` and `mcp-seo-geo-agent`). A top-level `policies` block hard-denies destructive Git commands and read/edit of secrets after all agent rules. Shell is open for diagnosis and tests; writes are accepted only by the Content-Based Git Gate, not by shell string filters:
+Rights are composed by OpenCode V2, not by a single table inside one file. Last matching **permission** rule wins. **Policies** run after permissions and saved approvals and can only tighten access.
 
-| Agent Name | OpenCode Mode | Read Scope | Edit / Write Scope | Shell Execution Capabilities | Subagent & Question Authority |
-| :--- | :---: | :--- | :--- | :--- | :---: |
-| **`architect-orchestrator`** | `primary` (Default) | Full (Platform secrets denied) | Fixed governance allowlist (`ARCHITECTURE_LOCK.md`, `STACK_AND_PATTERNS_MATRIX.md`, `DATA_TOPOLOGY.md`, `DESIGN.md`, `PRODUCT.md`), `docs/adr/*`, `docs/handover.md`, `.orchestrator/*` | Full execution; `ask` on `git push`, `git commit`, `kubectl`, `helm`, `terraform`, `wrangler`, `ssh`, migrations/deploys; destructive Git denied | **`subagent: allow (*)`** (Sole invoker)<br>**`question: allow (*)`** (Sole communicator) |
-| **`war-room-council`** | `subagent` | Full (Platform secrets denied) | **Denied (`*`)** — Zero file edits | **Denied (`*`)** — Zero shell commands | `subagent: deny`<br>`question: deny` |
-| **`polyglot-data-architect`** | `subagent` | Full (Platform secrets denied) | Drafts only (`.orchestrator/proposals/*`) | Full diagnostic & test execution; destructive Git denied; changes checked by Content Gate | `subagent: deny`<br>`question: deny` |
-| **`core-backend-fintech`** | `subagent` | Full (Platform secrets denied) | Drafts only (`.orchestrator/proposals/*`) | Full diagnostic & test execution; destructive Git denied; changes checked by Content Gate | `subagent: deny`<br>`question: deny` |
-| **`cross-platform-ui`** | `subagent` | Full (Platform secrets denied) | Drafts only (`.orchestrator/proposals/*`) | Full diagnostic & test execution; destructive Git denied; changes checked by Content Gate | `subagent: deny`<br>`question: deny` |
-| **`mcp-seo-geo-agent`** | `subagent` | Full (Platform secrets denied) | Drafts only (`.orchestrator/proposals/*`) | Full diagnostic & test execution; destructive Git denied; changes checked by Content Gate | `subagent: deny`<br>`question: deny` |
-| **`devops-k8s-cloudflare-sre`** | `subagent` | Full (Platform secrets denied) | Drafts only (`.orchestrator/proposals/*`) | Full diagnostic & test execution; destructive Git denied; changes checked by Content Gate | `subagent: deny`<br>`question: deny` |
-| **`worker-executor`** ("The Worker") | `subagent` | Full (Platform secrets denied) | **Sole Production Code Writer** (Production code + `.env.example`). Blocked from tests, plans, governance, and `.opencode/*` | Full build, compile & package execution (`pnpm`, `uv`, `cargo`). `ask` on `git commit`, `git push`, deploys, migrations. Destructive Git denied | `subagent: deny`<br>`question: deny` |
-| **`qa-test-assurance`** | `subagent` | Full (Platform secrets denied) | **Test-Only Writer** across platforms (`*.test.*`, `*.spec.ts/js/tsx/jsx`, `*_test.go/py/dart/rs`, `*Test.kt/java`, `src/test/*`, `vitest.config.*`, `artifacts/qa-reports/*`). Blocked from production code | Full test runner & build execution (all platforms); destructive Git denied; changes checked by Content Gate | `subagent: deny`<br>`question: deny` |
-| **`secops-auditor`** | `subagent` | Full (Platform secrets denied) | `SECURITY_EVIDENCE_MATRIX.md` & `artifacts/secops-reports/*`. Blocked from production code | Full audit & scan tool execution (`pnpm audit`, `cargo audit`, `pip-audit`, `trivy`, `semgrep`, `gitleaks`); destructive Git denied | `subagent: deny`<br>`question: deny` |
-| **Built-In `plan`** | `primary` (Tab) | Full (Secrets denied via global rule) | Project files denied by the shipped plan policy | Standard OpenCode shell rules; destructive Git denied | Cannot invoke `worker-executor` (blocked globally) |
-| **Built-In `build`** | `primary` (Tab) | Full (Secrets denied via global rule) | **Escape hatch.** Full project edits outside the Single-Writer flow | Full shell; destructive Git denied by policy | Cannot invoke `worker-executor` (blocked globally) |
-| **Built-In `@general` / `@explore`** | `subagent` | Full (Secrets denied via global rule) | **Denied (`*`)** — zero file edits | **Denied (`*`)** — zero shell commands | Subagent nesting blocked by OpenCode |
+Composition order for this package:
 
-### 3.1 The Ironclad Git State Acceptance Gate & Safe Worktree Promotion Protocol
+1. Shipped agent base policy (every agent starts with `* / * allow`, plus `.env` read `ask`, plus the extra shipped rules for `build`, `plan`, `general`, and `explore`).
+2. Global `permissions` in `opencode.json` (appended next).
+3. Agent rules, appended last: frontmatter in `.opencode/agents/*.md` for the 10 factory agents, and `agents.<id>.permissions` in `opencode.json` for the 4 built-ins. A later agent `allow` overrides an earlier global permission `deny`.
+4. Top-level `policies` (`tool.use`) hard-deny after that. A later policy `allow` only lifts an earlier policy `deny`. It does not grant access by itself. An agent `allow` cannot override a policy `deny`.
 
-Instead of fragile string regex pattern-matching on shell commands, the factory enforces the Single-Writer principle deterministically via a **Content-Based Pre/Post State Verification Gate** conducted by `architect-orchestrator`:
+`opencode.json` `instructions` loads only `.opencode/rules/01-clean-code-policy.md` and `.opencode/rules/02-cross-platform-security-policy.md` for every agent, after `AGENTS.md`. Rule `03` is cited in the body of `qa-test-assurance.md`, not in `instructions`. Rule `04` is cited in the body of `mcp-seo-geo-agent.md`, not in `instructions`.
+
+`default_agent` is `architect-orchestrator`. No top-level `model` is set. Built-in agents have no `model` key in this package.
+
+### 3.0 Shared denies (exact resources in `opencode.json`)
+
+Global `permissions` (overridable by a later agent rule):
+
+- `external_directory` `*` = `ask` for every agent. No agent frontmatter overrides this.
+- Read deny: `*.env`, `*.env.*`, `*.pem`, `*.key`, `*.jks`, `*.keystore`, `*.p8`, `*.p12`, `*.pfx`, `*.mobileprovision`, `*id_rsa*`, `*id_ed25519*`, `*.npmrc`, `*secrets/*`. Later allows: `*.env.example`, `*.env.template`.
+- Edit deny: `*.env`, `*.env.*`, `*.pem`, `*.key`, `*.jks`, `*.keystore`, `*.p8`, `*.p12`, `*.pfx`, `*.mobileprovision`, `*secrets/*`, `.opencode/*`, `opencode.json`, `AGENTS.md`. There is no global permission allow for `.env.example` edits.
+- Shell deny: `git reset --hard*`, `git checkout -- *`, `git clean*`, `git stash drop*`, `git stash clear*`, `git push*--force*`, `git push* -f*`, `rm -rf /*`, `rm -rf ~*`.
+- `subagent` `worker-executor` = `deny`. Only an agent rule that matches later can lift this. In this package, only `architect-orchestrator`'s `subagent: * allow` does that.
+
+`policies` (not overridable by agent rules). These patterns are written as `tool.use` resources `action:value`:
+
+- Shell hard-deny: the permission shell set above, plus `git restore*`, `git checkout -f*`, `git checkout *--force*`, `git switch --discard-changes*`, `git switch *-f*`.
+- Read hard-deny: `*.env*` (then `*.env.example*` and `*.env.template*` lift that policy deny only), `*.pem*`, `*.key*`, `*.jks*`, `*.keystore*`, `*.p8*`, `*.p12*`, `*.pfx*`, `*.mobileprovision*`, `*id_rsa*`, `*id_ed25519*`, `*.npmrc*`, `*secrets/*`, `*.ssh/*`, `*.aws/*`.
+- Edit hard-deny: `*.env*` (then example/template lift that policy deny only), `*.pem*`, `*.key*`, `*.jks*`, `*.keystore*`, `*.p8*`, `*.p12*`, `*.pfx*`, `*.mobileprovision*`, `*secrets/*`, `.opencode/*`, `opencode.json`, `AGENTS.md`.
+
+Residual gap in the shipped files: neither `permissions` nor `policies` deny **edits** of `*id_rsa*`, `*.npmrc*`, `*.ssh/*`, or `*.aws/*`. Reads of those paths are policy-denied for `.ssh`, `.aws`, `id_rsa`, and `.npmrc`. Do not describe that edit gap as closed.
+
+Each custom agent also repeats the secret **read** deny list in its own frontmatter, then allows `*.env.example` and `*.env.template`.
+
+### 3.1 Per-agent deltas
+
+| Agent | Mode | Edit (frontmatter / package override, last match) | Shell (effective) | Subagent, question, web |
+| :--- | :---: | :--- | :--- | :--- |
+| **`architect-orchestrator`** | `primary` (default) | `edit *` deny, then allow only `.orchestrator/*`, `ARCHITECTURE_LOCK.md`, `STACK_AND_PATTERNS_MATRIX.md`, `DATA_TOPOLOGY.md`, `DESIGN.md`, `PRODUCT.md`, `docs/adr/*`, `docs/handover.md`. Later denies: `.opencode/*`, `opencode.json`, `AGENTS.md`, `*.env*`. Cannot edit `README.md` or production code. | `shell *` allow, then frontmatter deny of the destructive set (including `git restore*`, `git checkout -f*`, `git switch --discard-changes*`, `git switch *-f*`) and `ask` on `git commit*`, `git push*`, `kubectl *`, `helm *`, `terraform *`, `wrangler *`, `ssh *`, `scp *`, `rsync *`, `alembic *`, `flyway *`, `prisma migrate deploy*`, `gh release *`. Policies still hard-deny destructive Git. | `subagent *` allow. This is the only agent whose rules lift the global `worker-executor` deny. `question *` allow. Web tools stay at the base allow. |
+| **`war-room-council`** | `subagent` | `edit *` deny | `shell *` deny | `subagent` deny, `question` deny. Web tools stay at the base allow. |
+| **Five planners** (`polyglot-data-architect`, `core-backend-fintech`, `cross-platform-ui`, `mcp-seo-geo-agent`, `devops-k8s-cloudflare-sre`) | `subagent` | Identical frontmatter: `edit *` deny, then `.orchestrator/proposals/*` allow, then deny `.opencode/*`, `opencode.json`, `AGENTS.md`, `*.env*`. | `shell *` allow. That later rule overrides the global **permission** denies for destructive Git. The hard stop is `policies`, not the agent file. | `subagent` deny, `question` deny. Web tools stay at the base allow. |
+| **`worker-executor`** | `subagent` | `edit *` allow, then deny secrets, governance (`.orchestrator/*`, the five root governance files, `docs/adr/*`, `docs/handover.md`, `.opencode/*`, `opencode.json`, `AGENTS.md`), `SECURITY_EVIDENCE_MATRIX.md`, `artifacts/secops-reports/*`, `artifacts/qa-reports/*`, and the test globs below. Later allows: `*.env.example`, `*.env.template`. `README.md` is not denied. | `shell *` allow, then frontmatter deny of `git reset --hard*`, `git checkout -- *`, `git clean*`, force-push, stash drop/clear, and `rm -rf`. `ask` on `git commit*`, `git push*`, `kubectl *`, `helm *`, `terraform *`, `wrangler *`, `docker push*`, `prisma migrate deploy*`. No frontmatter ask for `ssh`, `scp`, `rsync`, `alembic`, `flyway`, or `gh release`. `git restore*` / `git switch --discard-changes*` are policy-denied only. | `subagent` deny, `question` deny. `webfetch *` and `websearch *` are `ask`. |
+| **`qa-test-assurance`** | `subagent` | `edit *` deny, then allow the test globs below and `artifacts/qa-reports/*`. Later denies: `.opencode/*`, `opencode.json`, `AGENTS.md`, `*.env*`. The agent prompt is narrower than this allowlist: it names `*.test.*`, `*.spec.*`, `tests/`, `__tests__/`, `e2e/`, fixtures, and QA reports only. | `shell *` allow. No destructive-Git denies in the agent file. Policies are the hard stop. | `subagent` deny, `question` deny. `webfetch *` and `websearch *` are `ask`. |
+| **`secops-auditor`** | `subagent` | `edit *` deny, then allow `SECURITY_EVIDENCE_MATRIX.md` and `artifacts/secops-reports/*`. Later denies: `.opencode/*`, `opencode.json`, `AGENTS.md`, `*.env*`. | `shell *` allow. No scanner allowlist is pinned in the agent file or in `opencode.json`. `release.md` asks for `pnpm audit`, `cargo audit`, and the 7-day cooldown check. Rule `02` section I2 names Gitleaks and Trivy as supply-chain controls, not as permission resources. | `subagent` deny, `question` deny. Web tools stay at the base allow. Loads `deep-security-hunting` and `clean-hexagonal-enforcer` from the prompt, not from a permission rule. |
+| **Built-in `plan`** | `primary` (Tab) | This package adds no edit rules. Shipped plan policy denies project edits except files under `~/.opencode/plan`. | Shipped shell rules, minus global permission denies and policy hard-denies. | Cannot launch `worker-executor` (global deny, not overridden). Shipped policy allows questions. |
+| **Built-in `build`** | `primary` (Tab) | Escape hatch for ordinary project files, including tests and `README.md`. This package only adds edit allows for `*.env.example` and `*.env.template`. Still cannot edit `.opencode/*`, `opencode.json`, `AGENTS.md`, or the secret patterns (global permission + policy). | Shipped shell allow, minus global permission denies and policy hard-denies. | Cannot launch `worker-executor`. Can still launch other subagents. Shipped policy allows questions. |
+| **Built-in `general`** | `subagent` | This package: `edit *` deny. | This package: `shell *` deny. | Shipped policy denies questions and launching subagents. Global `worker-executor` deny also applies. |
+| **Built-in `explore`** | `subagent` | This package: `edit *` deny (also denied by the shipped explore policy). | This package: `shell *` deny. That overrides the shipped explore policy, which otherwise allows shell. | Shipped explore denies every action except shell, read, glob, grep, webfetch, websearch, and `external_directory`. This package removes shell. Question and subagent stay denied. |
+
+QA permission allowlist, which `worker-executor` denies as a matching set: `*.test.ts`, `*.test.tsx`, `*.test.js`, `*.test.jsx`, `*.spec.ts`, `*.spec.tsx`, `*.spec.js`, `*.spec.jsx`, `*_test.go`, `*_test.py`, `*_test.dart`, `*_test.exs`, `*_test.rs`, `*Test.kt`, `*Tests.kt`, `*Test.java`, `*Tests.java`, `*Tests.swift`, `test_*.py`, `conftest.py`, `tests/*`, `*/tests/*`, `__tests__/*`, `*/__tests__/*`, `e2e/*`, `*/e2e/*`, `src/test/*`, `*/src/test/*`, `src/androidTest/*`, `*/src/androidTest/*`, `vitest.config.*`, `playwright.config.*`, `jest.config.*`, `jest.setup.*`, `__snapshots__/*`, `*/__snapshots__/*`, `*.snap`, `fixtures/*`, `*/fixtures/*`. Worker also denies `*Tests/*` and `*UITests/*`, which QA does not allow.
+
+`build` and `plan` are not inside the Single-Writer flow. Switching to `build` with `Tab` is an explicit escape hatch. It does not lift policy denies on factory governance files or secrets.
+
+### 3.2 The Ironclad Git State Acceptance Gate & Safe Worktree Promotion Protocol
+
+This gate is a **process rule** in `architect-orchestrator.md` and `AGENTS.md`. It is not an OpenCode permission and it does not replace the `policies` shell denies in section 3.0. `architect-orchestrator` is instructed to run it before and after every subagent turn:
 1. **Pre-Turn Baseline Snapshot:** Records `PRE_HEAD=$(git rev-parse HEAD)`, `PRE_PATCH=$(git diff HEAD)`, and `PRE_UNTRACKED=$(git ls-files --others --exclude-standard)`.
 2. **Subagent Execution (Main Workspace or Worktree):**
    - Subagent performs its bounded task.
@@ -171,29 +210,46 @@ Instead of fragile string regex pattern-matching on shell commands, the factory 
      - QA: Test files (`tests/*`, `*/tests/*`, `src/test/*`, `*.test.*`) and `artifacts/qa-reports/*`.
      - SecOps: `SECURITY_EVIDENCE_MATRIX.md` and `artifacts/secops-reports/*`.
      - Orchestrator: Plans (`.orchestrator/plans/*`), governance (`ARCHITECTURE_LOCK.md`, `STACK_AND_PATTERNS_MATRIX.md`, `DATA_TOPOLOGY.md`, `DESIGN.md`, `PRODUCT.md`), and ADRs (`docs/adr/*`, `docs/handover.md`).
-     - War-Room & `@explore`: **None** (zero file modifications).
-   - Any unowned modification in `DELTA_CHANGES` halts the phase. Untracked unexpected files are purged by name; modified tracked files are presented to the user for decision.
-4. **Honest Scope & Escape Hatch:** The gate validates tracked repository changes and prevents silent commits; it does not sandbox the shell process or uncommitted gitignored files. Zero production secrets in development environments is a strict prerequisite. Note: The Single-Writer principle does not apply if the user switches to the built-in `build` agent via `Tab`.
+     - War-room, `@explore`, and `@general`: **None** (zero file modifications). The orchestrator prompt names all three.
+   - Any unowned modification in `DELTA_CHANGES` halts the phase. Untracked unexpected files are purged by name; modified tracked files are presented to the user for decision. The prompt forbids blind `git checkout` or `git reset` of those tracked files.
+    - **Permission vs gate mismatch:** This matrix is the text in `architect-orchestrator.md` and `AGENTS.md`. It is narrower than QA's OpenCode allowlist. A write that permissions allow but this matrix does not name (`*.spec.*`, `e2e/*`, `__tests__/*`, `src/androidTest/*`, `*_test.go`, `test_*.py`, `conftest.py`, `*Tests.swift`, Vitest/Playwright/Jest configs, snapshots, `fixtures/*`) is still an ownership failure under the orchestrator prompt. The orchestrator's edit allowlist is `.orchestrator/*`, which is wider than this matrix's `.orchestrator/plans/*` line. Repair counters live at `.orchestrator/state/<lineage>.json` and are written by the orchestrator, not as a subagent delta.
+4. **Honest Scope & Escape Hatch:** The gate validates tracked repository changes and prevents silent commits; it does not sandbox the shell process or uncommitted gitignored files. Zero production secrets in development environments is a strict prerequisite. Switching to built-in `build` with `Tab` leaves the Single-Writer flow. `build` still cannot edit `.opencode/*`, `opencode.json`, `AGENTS.md`, or the secret patterns, because those denies are global permissions and policies.
 
 ---
 
 ## 4. Master Use-Case & Slash Command Matrix
 
-The factory organizes all SDLC workflows into 11 standard operational commands triggered by prompts or slash commands:
+The factory organizes all SDLC workflows into 11 Markdown commands in `.opencode/commands/`. Ten of them set `agent: architect-orchestrator` and omit `subagent`, so OpenCode switches the **current session** to that primary agent and uses its pinned model (`xiaomi-token-plan-ams/mimo-v2.6-pro`). `/war-room` is the exception: `agent: war-room-council` and `subagent: true`, so it runs in a background child and does not switch the parent session or its model.
 
 | Workflow Intent | Slash Command | Orchestrator Mode | Primary Plan / Artifact | Key Gates & Verification |
 | :--- | :--- | :---: | :--- | :--- |
-| **Brownfield Project Adoption** | `/adopt` | **Mode 0** | `STACK_AND_PATTERNS_MATRIX.md`<br>`DATA_TOPOLOGY.md`<br>`ARCHITECTURE_LOCK.md` | `@explore` scans existing repo -> infers stack -> user approval locks `LOCKED (ADOPTED)` |
+| **Brownfield Project Adoption** | `/adopt` | **Mode 0** | `STACK_AND_PATTERNS_MATRIX.md`<br>`DATA_TOPOLOGY.md`<br>`DESIGN.md`<br>`ARCHITECTURE_LOCK.md` | `@explore` scans existing repo -> user approval locks `LOCKED (ADOPTED)`. Unlocks `/feature`, `/fix`, `/refactor`, and `/audit` only (command and orchestrator prompt). |
 | **Greenfield Project Build** | `/new-project <vision>` | **Mode A** | `ARCHITECTURE_LOCK.md`<br>`.orchestrator/plans/<project>.md` | Stage 1A Negotiation -> Stage 1B War-Room -> Consensus Sign-Off -> Worker -> QA/SecOps Gates |
 | **Feature Evolution / Upgrade** | `/feature <description>` | **Mode B** | `.orchestrator/plans/feature-<name>.md` | 5-Platform Risk Tier (Tier 0–4) -> War-Room (if Tier 3/4) -> Specialist Sign-Off -> Worker -> QA/SecOps Gates |
 | **Bug Fixing & Triage** | `/fix <issue/symptoms>` | **Mode C** | `.orchestrator/plans/fix-<name>.md` | 4-Stage Isolated TDD: Multi-symptom triage -> Failing Reproduction Test First -> Single-Writer Fix -> QA PASS |
 | **UI Polish & Anti-Slop** | `/ui-polish <target>` | **UI Craft Gate** | `.orchestrator/plans/ui-polish-<name>.md` | Tier 1 by default -> WCAG 2.2 AA, RTL, Anti-Slop, native craft -> QA. Escalate to Tier 3 + `secops-auditor` if money, permissions, or auth display changes |
 | **Clean-Code Refactoring** | `/refactor <scope>` | **Refactor Gate** | `.orchestrator/plans/refactor-<name>.md` | Characterization tests pass first -> Clean-Hexagonal refactoring via Worker -> Zero behavioral drift check |
 | **Tier 4 DB Migration** | `/migrate <description>` | **Migration Gate** | `.orchestrator/plans/migrate-<name>.md` | Tier 4 design of all four phases. Worker executes **Expand + dual-write only**. Migrate and Switch are later plans. Contract is a subsequent release. User approval before any backfill, switch, or drop |
-| **QA & Security Audit** | `/audit [scope]` | **Audit Gate** | `artifacts/qa-reports/<task-id>/<run-id>/report.json`<br>`SECURITY_EVIDENCE_MATRIX.md` | Risk-Tiered QA (`qa-test-assurance`) + AppSec Red-Team (`secops-auditor`) -> auto-generates fix plan if defects found |
-| **Release Preparation** | `/release <version>` | **Release Gate** | Release manifest & changelog | Pre-flight QA + SecOps. `PLATFORM_REQUIRED` workflow is written by the Worker, not the orchestrator. User sign-off before version bump, tag, or publish |
-| **Resume Interrupted Plan** | `/resume [plan-name]` | **Resume Engine** | Active `.orchestrator/plans/<name>.md` | Locates first uncompleted phase `[ ]` -> verifies git status -> directs Worker to resume seamlessly |
-| **Adversarial Critique** | `/war-room <decision>` | **Stage 1B Gate** | War-Room Closed Deliberation Log | 5 Personas (Engineer, Devil's Advocate, Cynical User, Domain Expert, Maestro) to destroy weak assumptions |
+| **QA & Security Audit** | `/audit [scope]` | **Audit Gate** | `artifacts/qa-reports/<task-id>/<run-id>/report.json`<br>`SECURITY_EVIDENCE_MATRIX.md` | QA + SecOps. If defects are found, `audit.md` writes `.orchestrator/plans/fix-audit-<date>.md` for a later `/fix`. |
+| **Release Preparation** | `/release <version>` | **Release Gate** | Release manifest & changelog | QA full suite + SecOps (`pnpm audit`, `cargo audit`, 7-day cooldown). Consult `mcp-seo-geo-agent` and `devops-k8s-cloudflare-sre`. `PLATFORM_REQUIRED` workflow is written by the Worker. User sign-off before version bump, tag, or publish. After that, `ask` still applies to `git commit`, `git push`, and `gh release`. |
+| **Resume Interrupted Plan** | `/resume [plan-name]` | **Resume Engine** | Active `.orchestrator/plans/<name>.md` | No argument: newest plan in `.orchestrator/plans/`. Reads `[x]` / `[ ]` and `## 4. Live Plan Revision Log`. Preflight is `git status -s` plus typecheck/build, then Worker resumes the first incomplete step. |
+| **Adversarial Critique** | `/war-room <decision>` | **Stage 1B Gate** | War-room child transcript (no plan file is required by `war-room.md`) | Runs `war-room-council` as a child (`subagent: true`). Five personas: Engineer, Devil's Advocate, Cynical User, Domain Expert, Maestro. Does not switch the parent to the orchestrator. |
+
+### Command and lock rules that the files actually state
+
+- **Architecture lock gate** (`architect-orchestrator.md` preflight): if `ARCHITECTURE_LOCK.md` is absent or `STATUS: DRAFT`, production-code plans for Mode B, `/refactor`, `/migrate`, `/ui-polish`, and `/release` are not authored. Route to Mode 0 or Mode A Stage 1A first. Mode C (`/fix`) and `/audit` may proceed on an unlocked repository only with explicit user confirmation recorded in the plan metadata.
+- **Specialist scaling** (same prompt): Tier 0–1 fast-track; Tier 2 affected specialists; Tier 3–4 full roster plus `war-room-council`. Deliberation is capped at 2 rounds. A second round must reuse the same subagent `sessionID`.
+- **Plan file contract** (same prompt). Every plan the orchestrator writes has:
+  1. `# Plan: <Title>` and metadata: Mode (`A` / `B` / `C` in the prompt text), Risk Tier (`Tier 0–4`), Status `APPROVED_FOR_EXECUTION`.
+  2. `## 1. Specialist Confidence Sign-Off & User Decisions`
+  3. `## 2. Exact Target File Manifest` (`CREATE` / `MODIFY` / `RENAME` / `DELETE`)
+  4. `## 3. Phases & Exhaustive Atomic Steps` (`### [ ] Phase N`, `Step N.M`)
+  5. `## 4. Live Plan Revision Log`
+- **Repair counters:** `.orchestrator/state/<lineage>.json`. Maximum 3 attempts per failure signature per cycle, and 6 per lineage after one orchestrator-authorized revised cycle.
+- **Greenfield phase names** in the orchestrator prompt, not a universal schema: Phase 1 Contracts & DB Migrations, Phase 2 Core Domain & Backend, Phase 3 Cross-Platform UI, Phase 4 MCP/SEO/GEO & DevOps.
+- **`/fix` vs Mode C:** `fix.md` submits four steps (consensus, write plan, failing test, worker fix plus re-verify). The standing Mode C prompt folds plan-writing into stage 1 and keeps verify as stage 4. Both require a failing reproduction test before the worker edits production code, then `qa-test-assurance` `PASS` and a `secops-auditor` diff review.
+- **SecOps verdicts** (agent prompt, not a permission): `confirmed`, `needs_validation`, `rejected`, and non-blocking `hardening_note`.
+- **QA primary statuses** (rule `03` and the QA prompt), in precedence order: `STALE`, `FAIL`, `FLAKY`, `TIMEOUT`, `PLATFORM_REQUIRED`, `BLOCKED`, `PARTIAL`, `PASS`. Schema version is `1.0`.
 
 ---
 
@@ -213,7 +269,7 @@ flowchart TD
     
     ReviewUser --> LockAdopted["4. Lock Architecture Baseline<br>Create ARCHITECTURE_LOCK.md with STATUS: LOCKED (ADOPTED)"]
     
-    LockAdopted --> Unlocked["5. Autonomous Factory Unlocked!<br>Immediately ready for /feature, /fix, /refactor, /ui-polish & /audit"]
+    LockAdopted --> Unlocked["5. Factory unlocked for<br>/feature, /fix, /refactor, and /audit<br>as written in adopt.md and the orchestrator prompt"]
 ```
 
 ---
@@ -235,8 +291,8 @@ sequenceDiagram
 
     Note over User, Arch: STAGE 1A: Discovery & Stack Negotiation
     User->>Arch: /new-project or project description
-    Arch->>Arch: Load stack-pattern-negotiator & polyglot-db-selector skills
-    Arch->>User: Propose STACK_AND_PATTERNS_MATRIX.md, DATA_TOPOLOGY.md, and DESIGN.md
+    Arch->>Arch: Load stack-pattern-negotiator, polyglot-db-selector, and ui-craft-and-anti-slop
+    Arch->>User: Propose STACK_AND_PATTERNS_MATRIX.md, DATA_TOPOLOGY.md, DESIGN.md, and PRODUCT.md
 
     Note over Arch, War: STAGE 1B: Adversarial War-Room Council
     Arch->>War: Convene 5 personas to stress-test stack, scale, latency & costs
@@ -261,8 +317,8 @@ sequenceDiagram
         QA-->>Arch: QA report.json (PASS / FAIL)
         Arch->>Sec: Run AppSec & Clean Code verification
         Sec-->>Arch: Update SECURITY_EVIDENCE_MATRIX.md
-        opt Bounded Self-Healing (Max 3 attempts/cycle)
-            Arch->>Worker: Dispatch diagnosis & fix failure
+        opt Bounded Self-Healing (3 per cycle, 6 per lineage in .orchestrator/state)
+            Arch->>Worker: Dispatch diagnosis and fix failure
         end
     end
 
@@ -273,7 +329,7 @@ sequenceDiagram
 
 ### 5.3 Case 2: Feature Evolution or Upgrade (`Mode B` / `/feature`)
 
-Used when adding a new endpoint, screen, workflow, or third-party integration:
+Used when adding a new endpoint, screen, workflow, or third-party integration. Tier 0–1 is a fast-track; Tier 2 consults affected specialists; Tier 3–4 adds `war-room-council` and the full roster. Deliberation stops at 2 rounds:
 
 ```mermaid
 flowchart TD
@@ -300,24 +356,17 @@ flowchart TD
 
 ### 5.4 Case 3: Bug Fixing & Incident Resolution (`Mode C` / `/fix`)
 
-Used to triage, reproduce, and surgically eliminate bugs using strict Test-Driven Development (TDD):
+Standing protocol in `architect-orchestrator.md` is four stages. `fix.md` submits the same work as four steps that split plan-writing out of stage 1 and fold verify into the last step. The diagram follows the agent prompt:
 
 ```mermaid
 flowchart TD
-    BugReport(["/fix <issue/symptoms>"]) --> Triage["Stage 1: Multi-Symptom Triage & Root Cause<br>• Read logs, stack traces & affected code<br>• Consult Read-Only specialists for root cause<br>• Detect if 1 root cause resolves multiple symptoms"]
-    
-    Triage --> Consensus{"Specialist diagnosis<br>CONFIDENCE: APPROVED?"}
-    Consensus -- Ambiguous --> UserAsk["❓ Escalate to User with Manager's Recommendation"]
-    UserAsk --> Triage
-    Consensus -- Approved --> WritePlan["Stage 2: Write Surgical Bug-Fix Plan<br>.orchestrator/plans/fix-<problem-name>.md"]
+    BugReport(["/fix or Mode C"]) --> Stage1["Stage 1: Reproduce, diagnose, consensus, write plan<br>• Consult relevant Read-Only specialists<br>• Check whether one root cause covers several symptoms<br>• Ask the user if behavior or the fix tradeoff is disputed<br>• Write .orchestrator/plans/fix-problem-name.md"]
 
-    WritePlan --> TDDTest["Stage 3: Failing Reproduction Test First<br>qa-test-assurance writes a test that reliably reproduces the bug<br>Outcome MUST be: FAIL"]
-    
-    TDDTest --> WorkerFix["Stage 4: Surgical Single-Writer Fix<br>worker-executor modifies code strictly per plan<br>Adheres to Hexagonal layers & zero side effects"]
-    
-    WorkerFix --> RerunQA["Stage 5: Verification Gate<br>Re-run qa-test-assurance -> MUST be: PASS"]
-    RerunQA --> SecDiff["Stage 6: SecOps Diff Review<br>secops-auditor verifies fix introduces no security regressions"]
-    SecDiff --> FinalFix["Stage 7: Output Strict 5-Bullet Final Report"]
+    Stage1 --> Stage2["Stage 2: Failing test first<br>qa-test-assurance writes a deterministic reproduction<br>Outcome MUST be FAIL"]
+
+    Stage2 --> Stage3["Stage 3: Surgical single-writer fix<br>worker-executor executes only the plan steps<br>Hexagonal boundaries, no unilateral deviation"]
+
+    Stage3 --> Stage4["Stage 4: Verify<br>qa-test-assurance MUST be PASS<br>secops-auditor diffs the change<br>Mark the plan phase x"]
 ```
 
 ---
@@ -382,7 +431,7 @@ flowchart LR
 
 ## 6. Recommended Model Tier Matrix (`Pro` vs. `Flash` vs. `Flash Lite`)
 
-Because **deep architectural reasoning** (low token volume, high strategic risk) is strictly separated from **step-by-step code writing and testing** (high token volume, guided by `.orchestrator/plans/<name>.md`), assigning models across 3 tiers (`Pro`, `Flash`, `Flash Lite`) delivers **maximum quality while saving 70%–80% of total token cost**. The factory agents are pinned to the active provider catalog:
+The 10 factory agents pin `model` in `.opencode/agents/*.md`. This package does not measure token cost, so it does not claim a savings percentage. The three pinned IDs are:
 - **`Pro` Tier (`xiaomi-token-plan-ams/mimo-v2.6-pro`):** Orchestration, war-room adversarial debate, complex backend concurrency/fintech, and AppSec audits.
 - **`Flash` Tier (`minimax/MiniMax-M3.1-Flash`):** Single-writer production code execution, schemas/data, UI/UX architecture, DevOps, and QA test suites.
 - **`Flash Lite` Tier (`opencode/glm-5.3-flash-free`):** Protocol templates, SEO/GEO metadata, sitemaps, and robots.txt.
@@ -393,17 +442,20 @@ Because **deep architectural reasoning** (low token volume, high strategic risk)
 | **`war-room-council.md`** | `xiaomi-token-plan-ams/mimo-v2.6-pro` | **`Pro`** | Very Low (Rarely invoked) | Simulates 5 adversarial personas from First Principles to expose fatal flaws and second-order scaling/security disasters before locking architecture. |
 | **`core-backend-fintech.md`** | `xiaomi-token-plan-ams/mimo-v2.6-pro` | **`Pro`** | Low (Read-Only Planner) | Designs distributed concurrency locks, fencing tokens, `BullMQ` workflows, and `BigInt` Double-Entry financial ledgers where a single logic flaw is catastrophic. |
 | **`secops-auditor.md`** | `xiaomi-token-plan-ams/mimo-v2.6-pro` | **`Pro`** | Low – Medium | Hunts multi-file vulnerabilities (`IDOR`, `Tauri/Electron IPC Escape`, `Race Conditions`, `Tenant Isolation Leaks`) and eliminates false positives via adversarial disproval. |
-| **`worker-executor.md`** ("The Worker") | `minimax/MiniMax-M3.1-Flash` | **`Flash`** | **Very High (60%+ of project)** | **Biggest Cost Saver:** Executes the already-written, step-by-step plan in `.orchestrator/plans/<name>.md` and runs `typecheck`/`lint`/`build`. Using `Flash` instead of `Pro` cuts 75% of coding cost while avoiding the syntax/edit failures of `Flash Lite`. |
+| **`worker-executor.md`** ("The Worker") | `minimax/MiniMax-M3.1-Flash` | **`Flash`** | High (executes every phase) | Executes only the instructed phase of `.orchestrator/plans/<name>.md`. Prompt preflight is `typecheck`, Biome/Oxlint/ESLint, Ruff/ty/Pyright, `cargo clippy`/`cargo check`, and incremental `build`. Prompt skills: `clean-hexagonal-enforcer` for backend/shared code, `ui-craft-and-anti-slop` for UI. |
 | **`polyglot-data-architect.md`** | `minimax/MiniMax-M3.1-Flash` | **`Flash`** | Low | Designs structured `Zod`/`TypeBox` contracts, `PostgreSQL` schemas, `Redis` patterns, and `Expand -> Migrate -> Switch -> Contract` migrations governed by `polyglot-db-selector`. |
 | **`cross-platform-ui.md`** | `minimax/MiniMax-M3.1-Flash` | **`Flash`** | Low – Medium | Designs 5-platform UI components, `WCAG 2.2 AA` contrast, `RTL` layouts, and enforces `DESIGN.md` + `ui-craft-and-anti-slop` (`Material 3` & `Apple HIG`). |
 | **`devops-k8s-cloudflare-sre.md`** | `minimax/MiniMax-M3.1-Flash` | **`Flash`** | Low | Produces declarative `Dockerfile`, `Kubernetes/Helm`, `OpenTelemetry`, and Multi-OS `GitHub Actions` blueprints governed by `docker-k8s-cicd-blueprint`. |
-| **`qa-test-assurance.md`** | `minimax/MiniMax-M3.1-Flash` | **`Flash`** | Medium – High | Writes and executes Unit, Integration, Concurrency, and E2E test suites rapidly across multi-platform test frameworks (`vitest`, `pytest`, `cargo test`, `go test`, `gradle`) and emits `report.json`. |
+| **`qa-test-assurance.md`** | `minimax/MiniMax-M3.1-Flash` | **`Flash`** | Medium – High | Writes and runs risk-tiered tests. Rule `03` names Vitest, Jest, Playwright, Pytest, Cargo test, Flutter test, and Maestro/Detox as runners to inspect. Emits `artifacts/qa-reports/<task-id>/<run-id>/report.json` (`schema_version: "1.0"`). |
 | **`mcp-seo-geo-agent.md`** | `opencode/glm-5.3-flash-free` | **`Flash Lite`** | Low | Generates standardized protocol & discovery templates (`robots.txt`, `llms.txt`, `XML Sitemaps`, `JSON-LD`, `IndexNow`, `ASO`, and `MCP` schemas) governed by `04-universal-seo-ai-search-policy.md`. |
 
-### Built-In OpenCode Agents (`opencode.json`):
-- **`plan` (Primary):** Recommended **`Pro`** (when used manually via `Tab` for architectural exploration).
-- **`build` (Primary) & `general` (Subagent):** Recommended **`Flash`** (or **`Pro`** for complex ad-hoc debugging).
-- **`explore` (Subagent):** Recommended **`Flash Lite`** (ultra-fast, read-only codebase search and file discovery).
+### Built-In OpenCode Agents (`opencode.json`)
+
+`build`, `plan`, `general`, and `explore` have **no `model` key** in this package. They keep the session model. The lines below are operator guidance only, not configuration:
+
+- **`plan` (primary, Tab):** use a Pro-class model when you switch to it for architectural exploration.
+- **`build` (primary, Tab) and `general` (subagent):** a Flash-class model is enough for ordinary edits; use Pro for hard ad-hoc debugging.
+- **`explore` (subagent):** a Flash Lite model is enough for read-only search. This package still denies its shell and edits (section 3.1).
 
 ---
 
@@ -415,7 +467,7 @@ Once `opencode.json`, `AGENTS.md`, and `.opencode/` are in your project root, la
 ```bash
 opencode
 ```
-`architect-orchestrator` automatically loads as your default primary agent.
+`default_agent` is `architect-orchestrator`, so a new session that has not selected an agent starts there. It does not replace the agent already stored on an existing session. The ten orchestrator slash commands switch the current session to `architect-orchestrator` and its pinned model. `/war-room` does not: it launches `war-room-council` in a child session and leaves the parent agent in place.
 
 ### Everyday Slash Commands
 - **Adopt an existing project:**
