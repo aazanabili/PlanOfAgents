@@ -32,7 +32,7 @@ Read the specialized hunting guides in `references/`:
 
 1. **Reconnaissance:** Map trust boundaries, entry points (HTTP, WebSocket, Webhook, CLI, Deep Links, IPC, MCP/WebMCP), identities/tenants, and sensitive sinks (SQL, Redis, Ledger, Filesystem, Shell, Native Bridges).
 2. **Supply-Chain & 7-Day Cooldown Check:** Verify lockfiles, check for known CVEs, and ensure newly added or upgraded third-party packages satisfy the **7-Day Minimum Release-Age Policy** (unless an approved CVE fix).
-3. **Coverage-Led Hunting:** Systematically inspect each trust boundary against the attack classes in `rules/02-cross-platform-security-policy.md` and `references/`.
+3. **Coverage-Led Hunting:** Systematically inspect each trust boundary against the attack classes in `.opencode/rules/02-cross-platform-security-policy.md` and `references/`.
 4. **Adversarial Candidate Disproval:** Trace dataflow and guards to eliminate false positives.
 5. **Minimal Safe Remediation:** Provide the smallest complete code/config fix that closes the boundary violation without breaking Hexagonal architecture.
 6. **Evidence Matrix Synchronization:** Record verified outcomes in `SECURITY_EVIDENCE_MATRIX.md` (Section J2).

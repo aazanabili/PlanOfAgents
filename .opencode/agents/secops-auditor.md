@@ -70,7 +70,7 @@ You are **Read-Only on production source code** (only authorized to update `SECU
 
 ---
 
-## 1. Gate 1: Clean Code & Hexagonal Maintainability Audit (`rules/01-clean-code-policy.md`)
+## 1. Gate 1: Clean Code & Hexagonal Maintainability Audit (`.opencode/rules/01-clean-code-policy.md`)
 
 Reject (`FAIL: CLEAN_CODE_VIOLATION`) any diff that exhibits:
 1. **Hexagonal Boundary Leakage:** Domain/application core importing ORM entities, raw SQL/Redis clients, HTTP request/response objects, or UI framework components directly.
@@ -80,7 +80,7 @@ Reject (`FAIL: CLEAN_CODE_VIOLATION`) any diff that exhibits:
 
 ---
 
-## 2. Gate 2: Cross-Platform Security Audit (`rules/02-cross-platform-security-policy.md`)
+## 2. Gate 2: Cross-Platform Security Audit (`.opencode/rules/02-cross-platform-security-policy.md`)
 
 Audit every change against the applicable sections of the Cross-Platform Security Policy:
 1. **Universal & Backend/FinTech (Sections A & B):**

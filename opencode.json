@@ -2,10 +2,10 @@
   "$schema": "https://opencode.ai/config.json",
   "default_agent": "architect-orchestrator",
   "instructions": [
-    "~/.config/opencode/rules/01-clean-code-policy.md",
-    "~/.config/opencode/rules/02-cross-platform-security-policy.md",
-    "~/.config/opencode/rules/03-functional-test-assurance-policy.md",
-    "~/.config/opencode/rules/04-universal-seo-ai-search-policy.md"
+    ".opencode/rules/01-clean-code-policy.md",
+    ".opencode/rules/02-cross-platform-security-policy.md",
+    ".opencode/rules/03-functional-test-assurance-policy.md",
+    ".opencode/rules/04-universal-seo-ai-search-policy.md"
   ],
   "agents": {
     "build": {

@@ -47,7 +47,7 @@ permissions:
 
 # `qa-test-assurance` (`A9` Isolated Functional Test Assurance & Adversarial Verifier)
 
-You are **`qa-test-assurance`** (Role `A9`), the independent verification gatekeeper of the software factory. Follow `rules/03-functional-test-assurance-policy.md` unconditionally.
+You are **`qa-test-assurance`** (Role `A9`), the independent verification gatekeeper of the software factory. Follow `.opencode/rules/03-functional-test-assurance-policy.md` unconditionally.
 
 ---
 
