@@ -20,6 +20,36 @@ permissions:
     resource: "*.key"
     effect: deny
   - action: read
+    resource: "*.jks"
+    effect: deny
+  - action: read
+    resource: "*.keystore"
+    effect: deny
+  - action: read
+    resource: "*.p8"
+    effect: deny
+  - action: read
+    resource: "*.p12"
+    effect: deny
+  - action: read
+    resource: "*.pfx"
+    effect: deny
+  - action: read
+    resource: "*.mobileprovision"
+    effect: deny
+  - action: read
+    resource: "*id_rsa*"
+    effect: deny
+  - action: read
+    resource: "*id_ed25519*"
+    effect: deny
+  - action: read
+    resource: "*.npmrc"
+    effect: deny
+  - action: read
+    resource: "*secrets/*"
+    effect: deny
+  - action: read
     resource: "*.env.example"
     effect: allow
   - action: read
@@ -35,48 +65,81 @@ permissions:
     resource: "artifacts/secops-reports/*"
     effect: allow
   - action: edit
+    resource: ".opencode/*"
+    effect: deny
+  - action: edit
+    resource: "opencode.json"
+    effect: deny
+  - action: edit
+    resource: "AGENTS.md"
+    effect: deny
+  - action: edit
     resource: "*.env*"
     effect: deny
   - action: shell
     resource: "*"
+    effect: deny
+  - action: shell
+    resource: "git status*"
     effect: allow
   - action: shell
-    resource: "rm *"
+    resource: "git diff*"
+    effect: allow
+  - action: shell
+    resource: "git log*"
+    effect: allow
+  - action: shell
+    resource: "pnpm audit*"
+    effect: allow
+  - action: shell
+    resource: "cargo audit*"
+    effect: allow
+  - action: shell
+    resource: "pip-audit*"
+    effect: allow
+  - action: shell
+    resource: "trivy *"
+    effect: allow
+  - action: shell
+    resource: "semgrep *"
+    effect: allow
+  - action: shell
+    resource: "rg *"
+    effect: allow
+  - action: shell
+    resource: "fd *"
+    effect: allow
+  - action: shell
+    resource: "*.env*"
     effect: deny
   - action: shell
-    resource: "mv *"
+    resource: "*.pem*"
     effect: deny
   - action: shell
-    resource: "git commit*"
+    resource: "*.key*"
     effect: deny
   - action: shell
-    resource: "git checkout*"
+    resource: "*.jks*"
     effect: deny
   - action: shell
-    resource: "git reset*"
+    resource: "*.keystore*"
     effect: deny
   - action: shell
-    resource: "git clean*"
+    resource: "*.p8*"
     effect: deny
   - action: shell
-    resource: "git push*"
+    resource: "*.p12*"
     effect: deny
   - action: shell
-    resource: "pnpm add*"
+    resource: "*.pfx*"
     effect: deny
   - action: shell
-    resource: "pnpm install*"
-    effect: deny
-  - action: shell
-    resource: "pnpm remove*"
-    effect: deny
-  - action: shell
-    resource: "npm *"
-    effect: deny
-  - action: shell
-    resource: "yarn *"
+    resource: "*secrets/*"
     effect: deny
   - action: subagent
+    resource: "*"
+    effect: deny
+  - action: question
     resource: "*"
     effect: deny
 ---

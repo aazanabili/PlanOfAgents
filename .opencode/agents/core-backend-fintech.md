@@ -1,5 +1,5 @@
 ---
-description: Principal Backend, Hexagonal Clean Architecture, Distributed Concurrency, Redis, and FinTech Engineer (Role A6). Implements APIs, pure domain logic, RBAC/ABAC, Redis workflows, and Double-Entry Ledger / Stripe integrations.
+description: Read-Only Backend & FinTech Architect (Role A6). Designs Hexagonal domain logic, distributed concurrency, Redis/BullMQ patterns, and Stripe/Ledgers into .orchestrator/proposals/*.
 mode: subagent
 # Recommended Model Tier: Pro (Highest Reasoning Tier for Distributed Concurrency & Financial Ledgers)
 # model: anthropic/claude-opus-4-6
@@ -20,6 +20,36 @@ permissions:
     resource: "*.key"
     effect: deny
   - action: read
+    resource: "*.jks"
+    effect: deny
+  - action: read
+    resource: "*.keystore"
+    effect: deny
+  - action: read
+    resource: "*.p8"
+    effect: deny
+  - action: read
+    resource: "*.p12"
+    effect: deny
+  - action: read
+    resource: "*.pfx"
+    effect: deny
+  - action: read
+    resource: "*.mobileprovision"
+    effect: deny
+  - action: read
+    resource: "*id_rsa*"
+    effect: deny
+  - action: read
+    resource: "*id_ed25519*"
+    effect: deny
+  - action: read
+    resource: "*.npmrc"
+    effect: deny
+  - action: read
+    resource: "*secrets/*"
+    effect: deny
+  - action: read
     resource: "*.env.example"
     effect: allow
   - action: read
@@ -32,48 +62,60 @@ permissions:
     resource: ".orchestrator/proposals/*"
     effect: allow
   - action: edit
+    resource: ".opencode/*"
+    effect: deny
+  - action: edit
+    resource: "opencode.json"
+    effect: deny
+  - action: edit
+    resource: "AGENTS.md"
+    effect: deny
+  - action: edit
     resource: "*.env*"
     effect: deny
   - action: shell
     resource: "*"
+    effect: deny
+  - action: shell
+    resource: "git status*"
     effect: allow
   - action: shell
-    resource: "rm *"
+    resource: "git diff*"
+    effect: allow
+  - action: shell
+    resource: "git log*"
+    effect: allow
+  - action: shell
+    resource: "pnpm view*"
+    effect: allow
+  - action: shell
+    resource: "cargo check*"
+    effect: allow
+  - action: shell
+    resource: "uv pip list*"
+    effect: allow
+  - action: shell
+    resource: "rg *"
+    effect: allow
+  - action: shell
+    resource: "fd *"
+    effect: allow
+  - action: shell
+    resource: "*.env*"
     effect: deny
   - action: shell
-    resource: "mv *"
+    resource: "*.pem*"
     effect: deny
   - action: shell
-    resource: "git commit*"
+    resource: "*.key*"
     effect: deny
   - action: shell
-    resource: "git checkout*"
-    effect: deny
-  - action: shell
-    resource: "git reset*"
-    effect: deny
-  - action: shell
-    resource: "git clean*"
-    effect: deny
-  - action: shell
-    resource: "git push*"
-    effect: deny
-  - action: shell
-    resource: "pnpm add*"
-    effect: deny
-  - action: shell
-    resource: "pnpm install*"
-    effect: deny
-  - action: shell
-    resource: "pnpm remove*"
-    effect: deny
-  - action: shell
-    resource: "npm *"
-    effect: deny
-  - action: shell
-    resource: "yarn *"
+    resource: "*secrets/*"
     effect: deny
   - action: subagent
+    resource: "*"
+    effect: deny
+  - action: question
     resource: "*"
     effect: deny
 ---

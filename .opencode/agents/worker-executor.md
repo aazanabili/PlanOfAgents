@@ -1,6 +1,7 @@
 ---
 description: The Single-Writer Production Code Executor ("The Worker"). Exclusively invoked by architect-orchestrator to apply unified, conflict-free code, schema, migration, UI, and infrastructure changes to the project after specialist consultation.
 mode: subagent
+hidden: true
 # Recommended Model Tier: Flash (Balanced Speed & High-Accuracy Code Execution Tier)
 # model: anthropic/claude-sonnet-4-6
 permissions:
@@ -18,6 +19,36 @@ permissions:
     effect: deny
   - action: read
     resource: "*.key"
+    effect: deny
+  - action: read
+    resource: "*.jks"
+    effect: deny
+  - action: read
+    resource: "*.keystore"
+    effect: deny
+  - action: read
+    resource: "*.p8"
+    effect: deny
+  - action: read
+    resource: "*.p12"
+    effect: deny
+  - action: read
+    resource: "*.pfx"
+    effect: deny
+  - action: read
+    resource: "*.mobileprovision"
+    effect: deny
+  - action: read
+    resource: "*id_rsa*"
+    effect: deny
+  - action: read
+    resource: "*id_ed25519*"
+    effect: deny
+  - action: read
+    resource: "*.npmrc"
+    effect: deny
+  - action: read
+    resource: "*secrets/*"
     effect: deny
   - action: read
     resource: "*.env.example"
@@ -39,6 +70,27 @@ permissions:
     effect: deny
   - action: edit
     resource: "*.key"
+    effect: deny
+  - action: edit
+    resource: "*.jks"
+    effect: deny
+  - action: edit
+    resource: "*.keystore"
+    effect: deny
+  - action: edit
+    resource: "*.p8"
+    effect: deny
+  - action: edit
+    resource: "*.p12"
+    effect: deny
+  - action: edit
+    resource: "*.pfx"
+    effect: deny
+  - action: edit
+    resource: "*.mobileprovision"
+    effect: deny
+  - action: edit
+    resource: "*secrets/*"
     effect: deny
   - action: edit
     resource: "*.env.example"
@@ -74,6 +126,12 @@ permissions:
     resource: "PRODUCT.md"
     effect: deny
   - action: edit
+    resource: "docs/adr/*"
+    effect: deny
+  - action: edit
+    resource: "docs/handover.md"
+    effect: deny
+  - action: edit
     resource: ".opencode/*"
     effect: deny
   - action: edit
@@ -86,7 +144,28 @@ permissions:
     resource: "*.test.*"
     effect: deny
   - action: edit
-    resource: "*.spec.*"
+    resource: "*.spec.ts"
+    effect: deny
+  - action: edit
+    resource: "*.spec.js"
+    effect: deny
+  - action: edit
+    resource: "*.spec.tsx"
+    effect: deny
+  - action: edit
+    resource: "*.spec.jsx"
+    effect: deny
+  - action: edit
+    resource: "*_test.go"
+    effect: deny
+  - action: edit
+    resource: "test_*.py"
+    effect: deny
+  - action: edit
+    resource: "*_test.py"
+    effect: deny
+  - action: edit
+    resource: "conftest.py"
     effect: deny
   - action: edit
     resource: "tests/*"
@@ -106,25 +185,127 @@ permissions:
   - action: edit
     resource: "*e2e/*"
     effect: deny
+  - action: edit
+    resource: "src/test/*"
+    effect: deny
+  - action: edit
+    resource: "src/androidTest/*"
+    effect: deny
+  - action: edit
+    resource: "*Tests/*"
+    effect: deny
+  - action: edit
+    resource: "*UITests/*"
+    effect: deny
+  - action: edit
+    resource: "vitest.config.*"
+    effect: deny
+  - action: edit
+    resource: "playwright.config.*"
+    effect: deny
+  - action: edit
+    resource: "jest.config.*"
+    effect: deny
+  - action: edit
+    resource: "jest.setup.*"
+    effect: deny
+  - action: edit
+    resource: "__snapshots__/*"
+    effect: deny
+  - action: edit
+    resource: "*__snapshots__/*"
+    effect: deny
+  - action: edit
+    resource: "*.snap"
+    effect: deny
+  - action: edit
+    resource: "fixtures/*"
+    effect: deny
+  - action: edit
+    resource: "*fixtures/*"
+    effect: deny
   - action: shell
     resource: "*"
     effect: allow
   - action: shell
+    resource: "*.env*"
+    effect: deny
+  - action: shell
+    resource: "*.pem*"
+    effect: deny
+  - action: shell
+    resource: "*.key*"
+    effect: deny
+  - action: shell
+    resource: "*.jks*"
+    effect: deny
+  - action: shell
+    resource: "*.keystore*"
+    effect: deny
+  - action: shell
+    resource: "*.p8*"
+    effect: deny
+  - action: shell
+    resource: "*.p12*"
+    effect: deny
+  - action: shell
+    resource: "*.pfx*"
+    effect: deny
+  - action: shell
+    resource: "*id_rsa*"
+    effect: deny
+  - action: shell
+    resource: "*id_ed25519*"
+    effect: deny
+  - action: shell
+    resource: "*.npmrc*"
+    effect: deny
+  - action: shell
+    resource: "*secrets/*"
+    effect: deny
+  - action: shell
     resource: "git reset --hard*"
     effect: deny
   - action: shell
-    resource: "git checkout -- ."
+    resource: "git checkout -- *"
     effect: deny
   - action: shell
-    resource: "git clean -fd*"
+    resource: "git clean*"
     effect: deny
   - action: shell
-    resource: "git push --force*"
+    resource: "git push*--force*"
     effect: deny
   - action: shell
-    resource: "git push -f*"
+    resource: "git push* -f*"
     effect: deny
+  - action: shell
+    resource: "git commit*"
+    effect: ask
+  - action: shell
+    resource: "git push*"
+    effect: ask
+  - action: shell
+    resource: "kubectl *"
+    effect: ask
+  - action: shell
+    resource: "helm *"
+    effect: ask
+  - action: shell
+    resource: "terraform *"
+    effect: ask
+  - action: shell
+    resource: "wrangler *"
+    effect: ask
+  - action: shell
+    resource: "docker push*"
+    effect: ask
+  - action: shell
+    resource: "prisma migrate deploy*"
+    effect: ask
   - action: subagent
+    resource: "*"
+    effect: deny
+  - action: question
     resource: "*"
     effect: deny
 ---

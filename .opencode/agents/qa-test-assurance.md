@@ -20,6 +20,36 @@ permissions:
     resource: "*.key"
     effect: deny
   - action: read
+    resource: "*.jks"
+    effect: deny
+  - action: read
+    resource: "*.keystore"
+    effect: deny
+  - action: read
+    resource: "*.p8"
+    effect: deny
+  - action: read
+    resource: "*.p12"
+    effect: deny
+  - action: read
+    resource: "*.pfx"
+    effect: deny
+  - action: read
+    resource: "*.mobileprovision"
+    effect: deny
+  - action: read
+    resource: "*id_rsa*"
+    effect: deny
+  - action: read
+    resource: "*id_ed25519*"
+    effect: deny
+  - action: read
+    resource: "*.npmrc"
+    effect: deny
+  - action: read
+    resource: "*secrets/*"
+    effect: deny
+  - action: read
     resource: "*.env.example"
     effect: allow
   - action: read
@@ -32,7 +62,28 @@ permissions:
     resource: "*.test.*"
     effect: allow
   - action: edit
-    resource: "*.spec.*"
+    resource: "*.spec.ts"
+    effect: allow
+  - action: edit
+    resource: "*.spec.js"
+    effect: allow
+  - action: edit
+    resource: "*.spec.tsx"
+    effect: allow
+  - action: edit
+    resource: "*.spec.jsx"
+    effect: allow
+  - action: edit
+    resource: "*_test.go"
+    effect: allow
+  - action: edit
+    resource: "test_*.py"
+    effect: allow
+  - action: edit
+    resource: "*_test.py"
+    effect: allow
+  - action: edit
+    resource: "conftest.py"
     effect: allow
   - action: edit
     resource: "tests/*"
@@ -53,6 +104,45 @@ permissions:
     resource: "*e2e/*"
     effect: allow
   - action: edit
+    resource: "src/test/*"
+    effect: allow
+  - action: edit
+    resource: "src/androidTest/*"
+    effect: allow
+  - action: edit
+    resource: "*Tests/*"
+    effect: allow
+  - action: edit
+    resource: "*UITests/*"
+    effect: allow
+  - action: edit
+    resource: "vitest.config.*"
+    effect: allow
+  - action: edit
+    resource: "playwright.config.*"
+    effect: allow
+  - action: edit
+    resource: "jest.config.*"
+    effect: allow
+  - action: edit
+    resource: "jest.setup.*"
+    effect: allow
+  - action: edit
+    resource: "__snapshots__/*"
+    effect: allow
+  - action: edit
+    resource: "*__snapshots__/*"
+    effect: allow
+  - action: edit
+    resource: "*.snap"
+    effect: allow
+  - action: edit
+    resource: "fixtures/*"
+    effect: allow
+  - action: edit
+    resource: "*fixtures/*"
+    effect: allow
+  - action: edit
     resource: "artifacts/qa-reports/*"
     effect: allow
   - action: edit
@@ -69,29 +159,80 @@ permissions:
     effect: deny
   - action: shell
     resource: "*"
+    effect: deny
+  - action: shell
+    resource: "git status*"
     effect: allow
   - action: shell
-    resource: "git reset --hard*"
+    resource: "git diff*"
+    effect: allow
+  - action: shell
+    resource: "git log*"
+    effect: allow
+  - action: shell
+    resource: "pnpm test*"
+    effect: allow
+  - action: shell
+    resource: "pnpm run test*"
+    effect: allow
+  - action: shell
+    resource: "vitest*"
+    effect: allow
+  - action: shell
+    resource: "jest*"
+    effect: allow
+  - action: shell
+    resource: "playwright test*"
+    effect: allow
+  - action: shell
+    resource: "pytest*"
+    effect: allow
+  - action: shell
+    resource: "cargo test*"
+    effect: allow
+  - action: shell
+    resource: "go test*"
+    effect: allow
+  - action: shell
+    resource: "./gradlew test*"
+    effect: allow
+  - action: shell
+    resource: "gradle test*"
+    effect: allow
+  - action: shell
+    resource: "xcodebuild test*"
+    effect: allow
+  - action: shell
+    resource: "*.env*"
     effect: deny
   - action: shell
-    resource: "git checkout -- ."
+    resource: "*.pem*"
     effect: deny
   - action: shell
-    resource: "git clean -fd*"
+    resource: "*.key*"
     effect: deny
   - action: shell
-    resource: "git commit*"
+    resource: "*.jks*"
     effect: deny
   - action: shell
-    resource: "pnpm add*"
+    resource: "*.keystore*"
     effect: deny
   - action: shell
-    resource: "pnpm remove*"
+    resource: "*.p8*"
     effect: deny
   - action: shell
-    resource: "npm *"
+    resource: "*.p12*"
+    effect: deny
+  - action: shell
+    resource: "*.pfx*"
+    effect: deny
+  - action: shell
+    resource: "*secrets/*"
     effect: deny
   - action: subagent
+    resource: "*"
+    effect: deny
+  - action: question
     resource: "*"
     effect: deny
 ---

@@ -1,5 +1,5 @@
 ---
-description: Polyglot Persistence, Redis & Contract Architect (combining A3 Database/Data Lifecycle + A4 API/Contracts). Designs shared contracts, PostgreSQL schemas, the 6 Canonical Redis Patterns, Vector DBs, Offline-First client sync, and Expand-Migrate-Switch-Contract migrations.
+description: Read-Only Data & Contract Architect (Role A3 Data Lifecycle + A4 API/Contracts). Designs shared contracts, PostgreSQL schemas, 6 Redis Patterns, Vector DBs, and migrations into .orchestrator/proposals/*.
 mode: subagent
 # Recommended Model Tier: Flash (Balanced Speed & Structured Schema Design Tier)
 # model: anthropic/claude-sonnet-4-6
@@ -20,6 +20,36 @@ permissions:
     resource: "*.key"
     effect: deny
   - action: read
+    resource: "*.jks"
+    effect: deny
+  - action: read
+    resource: "*.keystore"
+    effect: deny
+  - action: read
+    resource: "*.p8"
+    effect: deny
+  - action: read
+    resource: "*.p12"
+    effect: deny
+  - action: read
+    resource: "*.pfx"
+    effect: deny
+  - action: read
+    resource: "*.mobileprovision"
+    effect: deny
+  - action: read
+    resource: "*id_rsa*"
+    effect: deny
+  - action: read
+    resource: "*id_ed25519*"
+    effect: deny
+  - action: read
+    resource: "*.npmrc"
+    effect: deny
+  - action: read
+    resource: "*secrets/*"
+    effect: deny
+  - action: read
     resource: "*.env.example"
     effect: allow
   - action: read
@@ -32,48 +62,57 @@ permissions:
     resource: ".orchestrator/proposals/*"
     effect: allow
   - action: edit
+    resource: ".opencode/*"
+    effect: deny
+  - action: edit
+    resource: "opencode.json"
+    effect: deny
+  - action: edit
+    resource: "AGENTS.md"
+    effect: deny
+  - action: edit
     resource: "*.env*"
     effect: deny
   - action: shell
     resource: "*"
+    effect: deny
+  - action: shell
+    resource: "git status*"
     effect: allow
   - action: shell
-    resource: "rm *"
+    resource: "git diff*"
+    effect: allow
+  - action: shell
+    resource: "git log*"
+    effect: allow
+  - action: shell
+    resource: "pnpm view*"
+    effect: allow
+  - action: shell
+    resource: "cargo metadata*"
+    effect: allow
+  - action: shell
+    resource: "rg *"
+    effect: allow
+  - action: shell
+    resource: "fd *"
+    effect: allow
+  - action: shell
+    resource: "*.env*"
     effect: deny
   - action: shell
-    resource: "mv *"
+    resource: "*.pem*"
     effect: deny
   - action: shell
-    resource: "git commit*"
+    resource: "*.key*"
     effect: deny
   - action: shell
-    resource: "git checkout*"
-    effect: deny
-  - action: shell
-    resource: "git reset*"
-    effect: deny
-  - action: shell
-    resource: "git clean*"
-    effect: deny
-  - action: shell
-    resource: "git push*"
-    effect: deny
-  - action: shell
-    resource: "pnpm add*"
-    effect: deny
-  - action: shell
-    resource: "pnpm install*"
-    effect: deny
-  - action: shell
-    resource: "pnpm remove*"
-    effect: deny
-  - action: shell
-    resource: "npm *"
-    effect: deny
-  - action: shell
-    resource: "yarn *"
+    resource: "*secrets/*"
     effect: deny
   - action: subagent
+    resource: "*"
+    effect: deny
+  - action: question
     resource: "*"
     effect: deny
 ---

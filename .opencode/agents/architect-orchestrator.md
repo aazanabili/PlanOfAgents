@@ -21,6 +21,36 @@ permissions:
     resource: "*.key"
     effect: deny
   - action: read
+    resource: "*.jks"
+    effect: deny
+  - action: read
+    resource: "*.keystore"
+    effect: deny
+  - action: read
+    resource: "*.p8"
+    effect: deny
+  - action: read
+    resource: "*.p12"
+    effect: deny
+  - action: read
+    resource: "*.pfx"
+    effect: deny
+  - action: read
+    resource: "*.mobileprovision"
+    effect: deny
+  - action: read
+    resource: "*id_rsa*"
+    effect: deny
+  - action: read
+    resource: "*id_ed25519*"
+    effect: deny
+  - action: read
+    resource: "*.npmrc"
+    effect: deny
+  - action: read
+    resource: "*secrets/*"
+    effect: deny
+  - action: read
     resource: "*.env.example"
     effect: allow
   - action: read
@@ -31,9 +61,6 @@ permissions:
     effect: deny
   - action: edit
     resource: ".orchestrator/*"
-    effect: allow
-  - action: edit
-    resource: ".orchestrator/plans/*"
     effect: allow
   - action: edit
     resource: "ARCHITECTURE_LOCK.md"
@@ -51,7 +78,10 @@ permissions:
     resource: "PRODUCT.md"
     effect: allow
   - action: edit
-    resource: "docs/*"
+    resource: "docs/adr/*"
+    effect: allow
+  - action: edit
+    resource: "docs/handover.md"
     effect: allow
   - action: edit
     resource: ".opencode/*"
@@ -69,21 +99,78 @@ permissions:
     resource: "*"
     effect: allow
   - action: shell
+    resource: "*.env*"
+    effect: deny
+  - action: shell
+    resource: "*.pem*"
+    effect: deny
+  - action: shell
+    resource: "*.key*"
+    effect: deny
+  - action: shell
+    resource: "*.jks*"
+    effect: deny
+  - action: shell
+    resource: "*.keystore*"
+    effect: deny
+  - action: shell
+    resource: "*.p8*"
+    effect: deny
+  - action: shell
+    resource: "*.p12*"
+    effect: deny
+  - action: shell
+    resource: "*.pfx*"
+    effect: deny
+  - action: shell
+    resource: "*id_rsa*"
+    effect: deny
+  - action: shell
+    resource: "*id_ed25519*"
+    effect: deny
+  - action: shell
+    resource: "*.npmrc*"
+    effect: deny
+  - action: shell
+    resource: "*secrets/*"
+    effect: deny
+  - action: shell
     resource: "git reset --hard*"
     effect: deny
   - action: shell
-    resource: "git checkout -- ."
+    resource: "git checkout -- *"
     effect: deny
   - action: shell
-    resource: "git clean -fd*"
+    resource: "git clean*"
     effect: deny
   - action: shell
-    resource: "git push --force*"
+    resource: "git push*--force*"
     effect: deny
   - action: shell
-    resource: "git push -f*"
+    resource: "git push* -f*"
     effect: deny
+  - action: shell
+    resource: "git commit*"
+    effect: ask
+  - action: shell
+    resource: "git push*"
+    effect: ask
+  - action: shell
+    resource: "kubectl *"
+    effect: ask
+  - action: shell
+    resource: "helm *"
+    effect: ask
+  - action: shell
+    resource: "terraform *"
+    effect: ask
+  - action: shell
+    resource: "wrangler *"
+    effect: ask
   - action: subagent
+    resource: "*"
+    effect: allow
+  - action: question
     resource: "*"
     effect: allow
 ---
@@ -145,9 +232,15 @@ Before starting any task, inspect:
 
 ---
 
-## 2. Tri-Modal Routing Engine
+## 2. Multi-Modal Routing Engine
 
-### Mode A: Greenfield Build (New Project / Major Subsystem)
+### Mode 0: Brownfield Adoption (Existing Repository — `/adopt`)
+- When invoked in an established project where `ARCHITECTURE_LOCK.md` is absent:
+  1. Dispatch `@explore` to discover existing package manifests, database schemas, platform clients (Web, Win, Linux, Android, Apple), and CI setups.
+  2. Synthesize `STACK_AND_PATTERNS_MATRIX.md`, `DATA_TOPOLOGY.md`, and `DESIGN.md` reflecting the codebase realities.
+  3. Propose adoption plan to the User; upon approval, write `ARCHITECTURE_LOCK.md` with `STATUS: LOCKED (ADOPTED)`, immediately unlocking `/feature`, `/fix`, `/refactor`, and `/audit` workflows.
+
+### Mode A: Greenfield Build (New Project / Major Subsystem — `/new-project`)
 - **Stage 1A — Interactive Discovery & Stack Negotiation (`ARCHITECTURE_LOCK.md` absent or `DRAFT`):**
   - **Hard Rule:** NO production feature code, migrations, or deployments may be executed in Stage 1A.
   - Load the `stack-pattern-negotiator` and `polyglot-db-selector` skills.

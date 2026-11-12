@@ -20,7 +20,7 @@ Simply copy **`opencode.json`**, **`AGENTS.md`**, and the **`.opencode/`** folde
     │   └── 04-universal-seo-ai-search-policy.md # Universal SEO, AI Search (GEO), MCP/WebMCP & App Store (ASO) Policy
     ├── agents/                          # 10 Custom Factory Agents (Alongside OpenCode's 4 Built-In Default Agents)
     │   ├── architect-orchestrator.md        # (Primary — Pro Tier) Chief Orchestrator O0 + A1 + A2 + A12
-    │   ├── worker-executor.md               # (Subagent — Flash Tier) "The Worker": Sole production file writer
+    │   ├── worker-executor.md               # (Subagent, Hidden — Flash Tier) "The Worker": Sole production file writer
     │   ├── war-room-council.md              # (Subagent — Pro Tier) 5-Persona Adversarial Red-Team Council
     │   ├── polyglot-data-architect.md       # (Subagent — Flash Tier, Read-Only Planner) Data & Contracts Architect A3 + A4
     │   ├── core-backend-fintech.md          # (Subagent — Pro Tier, Read-Only Planner) Backend, Concurrency & FinTech Ledger Architect A6
@@ -45,13 +45,18 @@ Simply copy **`opencode.json`**, **`AGENTS.md`**, and the **`.opencode/`** folde
     │       └── references/
     │           ├── desktop-mobile-ipc-attacks.md
     │           └── ai-and-tenant-isolation.md
-    └── commands/                        # Custom Slash Commands inside OpenCode TUI
-        ├── new-project.md                   # /new-project
-        ├── feature.md                       # /feature
-        ├── fix.md                           # /fix
-        ├── ui-polish.md                     # /ui-polish
-        ├── war-room.md                      # /war-room
-        └── audit.md                         # /audit
+    └── commands/                        # 11 Custom Slash Commands inside OpenCode TUI
+        ├── adopt.md                         # /adopt       (Mode 0: Adopt existing brownfield repository)
+        ├── new-project.md                   # /new-project (Mode A: Greenfield project build)
+        ├── feature.md                       # /feature     (Mode B: Contract-delta feature evolution)
+        ├── fix.md                           # /fix         (Mode C: 4-stage surgical TDD bug fix)
+        ├── ui-polish.md                     # /ui-polish   (Eliminate AI-slop, enforce WCAG & native craft)
+        ├── refactor.md                      # /refactor    (Behavior-preserving clean-code refactoring)
+        ├── migrate.md                       # /migrate     (Tier 4 zero-downtime DB migration)
+        ├── audit.md                         # /audit       (Full QA & AppSec Red-Team audit gate)
+        ├── release.md                       # /release     (Pre-flight verification & release packaging)
+        ├── resume.md                        # /resume      (Resume in-progress or interrupted plan)
+        └── war-room.md                      # /war-room    (5-persona adversarial decision battle)
 ```
 
 ### Keeping Agent Configs Out of Git (`.gitignore`)
@@ -78,7 +83,7 @@ flowchart TD
     User(["👤 USER (Natural Language / Prompt)"])
 
     subgraph OrchestrationLayer ["1. Strategic Orchestration & User Interface"]
-        Manager["🧠 architect-orchestrator (Primary — Pro Tier)<br>• O0 Orchestration & Consensus Director<br>• A1 Requirements & A2 Architecture Lock<br>• A12 Handover & Documentation"]
+        Manager["🧠 architect-orchestrator (Primary — Pro Tier)<br>• O0 Orchestration & Consensus Director<br>• A1 Requirements & A2 Architecture Lock<br>• Sole Interface to User (question: allow)<br>• A12 Handover & Documentation"]
         WarRoom["⚔️ war-room-council (Subagent — Pro Tier)<br>• 5 Adversarial Personas<br>• Pre-Lock Stress Testing Gate"]
     end
 
@@ -92,15 +97,15 @@ flowchart TD
     end
 
     subgraph PlanFolder ["3. Central Plan of Record"]
-        PlanDoc["📋 .orchestrator/plans/<name>.md<br>• Specialist Confidence Matrix<br>• Phased & Atomic Steps [x]<br>• Explicit File Manifest"]
+        PlanDoc["📋 .orchestrator/plans/<name>.md<br>• Specialist Confidence Matrix (CONFIDENCE: APPROVED)<br>• Phased & Atomic Steps [x]<br>• Explicit File Manifest"]
     end
 
     subgraph ExecutionLayer ["4. Single-Writer Execution (The Worker)"]
-        Worker["🔨 worker-executor (Sole Production Writer — Flash Tier)<br>• Executes plan steps phase-by-phase<br>• Runs typecheck, lint, and build"]
+        Worker["🔨 worker-executor (Sole Production Writer — Flash Tier, Hidden)<br>• Executes plan steps phase-by-phase<br>• Runs typecheck, lint, and build"]
     end
 
     subgraph VerificationLayer ["5. Isolated Quality & Security Gates"]
-        QA["🧪 qa-test-assurance (Test-Only Writer — Flash Tier)<br>• Writes unit, integration & E2E tests<br>• Emits artifacts/qa-reports/report.json"]
+        QA["🧪 qa-test-assurance (Test-Only Writer — Flash Tier)<br>• Multi-platform tests (*.test.*, *_test.go, test_*.py, src/test/*)<br>• Emits artifacts/qa-reports/report.json"]
         SecOps["🛡️ secops-auditor (Read-Only Auditor — Pro Tier)<br>• Audits diffs against Clean Code & OWASP<br>• Maintains SECURITY_EVIDENCE_MATRIX.md"]
     end
 
@@ -120,45 +125,69 @@ flowchart TD
 
 ## 3. Permission & Responsibility Matrix
 
-Every agent's file system, shell execution, and subagent invocation rights are strictly bounded in `.opencode/agents/*.md` and enforced via `opencode.json` (OpenCode V2 last-matching-rule-wins):
+Every agent's file system, shell execution, subagent invocation, and user interaction rights are strictly bounded in `.opencode/agents/*.md` and enforced via `opencode.json` (OpenCode V2 last-matching-rule-wins):
 
-| Agent Name | OpenCode Mode | Read Scope | Edit / Write Scope | Shell Capabilities | Subagent Authority |
+| Agent Name | OpenCode Mode | Read Scope | Edit / Write Scope | Shell Execution Capabilities | Subagent & Question Authority |
 | :--- | :---: | :--- | :--- | :--- | :---: |
-| **`architect-orchestrator`** | `primary` (Default) | Full (Secrets denied) | Governance files (`*.md`), `docs/*`, `.orchestrator/*` | Inspection & verification (`git status`, tests); destructive Git denied | **Full (`allow: *`)** — Sole invoker of all subagents |
-| **`war-room-council`** | `subagent` | Full (Secrets denied) | **Denied (`*`)** — Zero file edits | **Denied (`*`)** — Zero shell commands | Denied |
-| **`polyglot-data-architect`** | `subagent` | Full (Secrets denied) | Drafts only (`.orchestrator/proposals/*`) | Read-only inspection; package/git edits denied | Denied |
-| **`core-backend-fintech`** | `subagent` | Full (Secrets denied) | Drafts only (`.orchestrator/proposals/*`) | Read-only inspection; package/git edits denied | Denied |
-| **`cross-platform-ui`** | `subagent` | Full (Secrets denied) | Drafts only (`.orchestrator/proposals/*`) | Read-only inspection; package/git edits denied | Denied |
-| **`mcp-seo-geo-agent`** | `subagent` | Full (Secrets denied) | Drafts only (`.orchestrator/proposals/*`) | Read-only inspection; package/git edits denied | Denied |
-| **`devops-k8s-cloudflare-sre`** | `subagent` | Full (Secrets denied) | Drafts only (`.orchestrator/proposals/*`) | Read-only inspection; package/git edits denied | Denied |
-| **`worker-executor`** ("The Worker") | `subagent` | Full (Secrets denied) | **Sole Production Code Writer** (Production code + `.env.example`). Blocked from tests, plans, and `.opencode/*` | Builds, installs packages (`pnpm`/`uv`/`cargo`), runs compiler; destructive Git denied | Denied |
-| **`qa-test-assurance`** | `subagent` | Full (Secrets denied) | **Test-Only Writer** (`*test*`, `*spec*`, `e2e/*`, `artifacts/qa-reports/*`). Blocked from production code | Runs test runners (`pnpm test`, `pytest`, `cargo test`); package installs denied | Denied |
-| **`secops-auditor`** | `subagent` | Full (Secrets denied) | `SECURITY_EVIDENCE_MATRIX.md` & `artifacts/secops-reports/*`. Blocked from production code | Static analysis (`pnpm audit`, `cargo audit`, linters); destructive commands denied | Denied |
-| **Built-In `plan` / `build`** | `primary` (Tab) | Full (Secrets denied) | Standard OpenCode rules | Standard OpenCode rules | OpenCode defaults |
-| **Built-In `@general` / `@explore`** | `subagent` | Full (Secrets denied) | Standard OpenCode rules | Standard OpenCode rules | OpenCode defaults |
+| **`architect-orchestrator`** | `primary` (Default) | Full (Platform secrets denied) | Governance files (`*.md`), `docs/adr/*`, `docs/handover.md`, `.orchestrator/*` | Full inspection; `ask` on `git push`, `git commit`, `kubectl`, `helm`, `terraform`, `wrangler`; destructive Git denied | **`subagent: allow (*)`** (Sole invoker)<br>**`question: allow (*)`** (Sole communicator) |
+| **`war-room-council`** | `subagent` | Full (Platform secrets denied) | **Denied (`*`)** — Zero file edits | **Denied (`*`)** — Zero shell commands | `subagent: deny`<br>`question: deny` |
+| **`polyglot-data-architect`** | `subagent` | Full (Platform secrets denied) | Drafts only (`.orchestrator/proposals/*`) | **Narrow Allowlist:** `git status`, `git diff`, `git log`, `pnpm view`, `cargo metadata`, `rg`, `fd`. All mutations denied | `subagent: deny`<br>`question: deny` |
+| **`core-backend-fintech`** | `subagent` | Full (Platform secrets denied) | Drafts only (`.orchestrator/proposals/*`) | **Narrow Allowlist:** `git status`, `git diff`, `git log`, `pnpm view`, `cargo check`, `uv pip list`, `rg`, `fd`. All mutations denied | `subagent: deny`<br>`question: deny` |
+| **`cross-platform-ui`** | `subagent` | Full (Platform secrets denied) | Drafts only (`.orchestrator/proposals/*`) | **Narrow Allowlist:** `git status`, `git diff`, `git log`, `pnpm view`, `pnpm list`, `rg`, `fd`. All mutations denied | `subagent: deny`<br>`question: deny` |
+| **`mcp-seo-geo-agent`** | `subagent` | Full (Platform secrets denied) | Drafts only (`.orchestrator/proposals/*`) | **Narrow Allowlist:** `git status`, `git diff`, `git log`, `pnpm view`, `rg`, `fd`. All mutations denied | `subagent: deny`<br>`question: deny` |
+| **`devops-k8s-cloudflare-sre`** | `subagent` | Full (Platform secrets denied) | Drafts only (`.orchestrator/proposals/*`) | **Narrow Allowlist:** `git status`, `git diff`, `git log`, `docker -v`, `kubectl version`, `helm version`, `pnpm view`, `rg`, `fd`. All mutations denied | `subagent: deny`<br>`question: deny` |
+| **`worker-executor`** ("The Worker") | `subagent` (Hidden) | Full (Platform secrets denied) | **Sole Production Code Writer** (Production code + `.env.example`). Blocked from tests, plans, governance, and `.opencode/*` | Builds, installs packages (`pnpm`, `uv`, `cargo`), compiler. `ask` on `git commit`, `git push`, deploys, migrations. Destructive Git denied | `subagent: deny`<br>`question: deny` |
+| **`qa-test-assurance`** | `subagent` | Full (Platform secrets denied) | **Test-Only Writer** across platforms (`*.test.*`, `*.spec.ts`, `*_test.go`, `test_*.py`, `src/test/*`, `vitest.config.*`, `artifacts/qa-reports/*`). Blocked from production code | **Narrow Allowlist:** test runners only (`pnpm test`, `vitest`, `jest`, `playwright`, `pytest`, `cargo test`, `go test`, `gradle test`, `xcodebuild test`). Package mutations denied | `subagent: deny`<br>`question: deny` |
+| **`secops-auditor`** | `subagent` | Full (Platform secrets denied) | `SECURITY_EVIDENCE_MATRIX.md` & `artifacts/secops-reports/*`. Blocked from production code | **Narrow Allowlist:** audit tools only (`git status`, `git diff`, `pnpm audit`, `cargo audit`, `pip-audit`, `trivy`, `semgrep`, `rg`). All mutations denied | `subagent: deny`<br>`question: deny` |
+| **Built-In `plan` / `build`** | `primary` (Tab) | Full (Secrets denied via global rule) | Standard OpenCode rules | Standard OpenCode rules | Cannot invoke `worker-executor` (blocked globally) |
+| **Built-In `@general` / `@explore`** | `subagent` | Full (Secrets denied via global rule) | Standard OpenCode rules | Standard OpenCode rules | Subagent nesting blocked by OpenCode |
 
 ---
 
 ## 4. Master Use-Case & Slash Command Matrix
 
-The factory organizes all SDLC workflows into 6 standard operational modes triggered by prompts or slash commands:
+The factory organizes all SDLC workflows into 11 standard operational commands triggered by prompts or slash commands:
 
 | Workflow Intent | Slash Command | Orchestrator Mode | Primary Plan / Artifact | Key Gates & Verification |
 | :--- | :--- | :---: | :--- | :--- |
+| **Brownfield Project Adoption** | `/adopt` | **Mode 0** | `STACK_AND_PATTERNS_MATRIX.md`<br>`DATA_TOPOLOGY.md`<br>`ARCHITECTURE_LOCK.md` | `@explore` scans existing repo -> infers stack -> user approval locks `LOCKED (ADOPTED)` |
 | **Greenfield Project Build** | `/new-project <vision>` | **Mode A** | `ARCHITECTURE_LOCK.md`<br>`.orchestrator/plans/<project>.md` | Stage 1A Negotiation -> Stage 1B War-Room -> Consensus Sign-Off -> Worker -> QA/SecOps Gates |
 | **Feature Evolution / Upgrade** | `/feature <description>` | **Mode B** | `.orchestrator/plans/feature-<name>.md` | 5-Platform Risk Tier (Tier 0–4) -> War-Room (if Tier 3/4) -> Specialist Sign-Off -> Worker -> QA/SecOps Gates |
 | **Bug Fixing & Triage** | `/fix <issue/symptoms>` | **Mode C** | `.orchestrator/plans/fix-<name>.md` | 4-Stage Isolated TDD: Multi-symptom triage -> Failing Reproduction Test First -> Single-Writer Fix -> QA PASS |
-| **UI Polish & Anti-Slop** | `/ui-polish <target>` | **Mode D** | `.orchestrator/plans/ui-polish-<name>.md` | WCAG 2.2 AA (>= 4.5:1) -> RTL Survival -> Anti-Slop Checklist -> Android M3 / Apple HIG Craft -> Worker |
-| **QA & Security Audit** | `/audit [scope]` | **Audit Gate** | `artifacts/qa-reports/report.json`<br>`SECURITY_EVIDENCE_MATRIX.md` | Risk-Tiered Functional QA (`qa-test-assurance`) + AppSec Red-Team Review (`secops-auditor`) + 5-Bullet Report |
+| **UI Polish & Anti-Slop** | `/ui-polish <target>` | **UI Craft Gate** | `.orchestrator/plans/ui-polish-<name>.md` | Tier 1 -> WCAG 2.2 AA (>= 4.5:1) -> RTL Survival -> Anti-Slop Checklist -> Android M3 / Apple HIG Craft -> QA |
+| **Clean-Code Refactoring** | `/refactor <scope>` | **Refactor Gate** | `.orchestrator/plans/refactor-<name>.md` | Characterization tests pass first -> Clean-Hexagonal refactoring via Worker -> Zero behavioral drift check |
+| **Tier 4 DB Migration** | `/migrate <description>` | **Migration Gate** | `.orchestrator/plans/migrate-<name>.md` | Tier 4 -> Expand-Migrate-Switch-Contract design via War-Room -> User approval -> Rehearsal & rollback script |
+| **QA & Security Audit** | `/audit [scope]` | **Audit Gate** | `artifacts/qa-reports/report.json`<br>`SECURITY_EVIDENCE_MATRIX.md` | Risk-Tiered QA (`qa-test-assurance`) + AppSec Red-Team (`secops-auditor`) -> auto-generates fix plan if defects found |
+| **Release Preparation** | `/release <version>` | **Release Gate** | Release manifest & changelog | Pre-flight QA on all platforms -> macOS/Xcode runner check (`PLATFORM_REQUIRED`) -> App Store/ASO review -> User sign-off |
+| **Resume Interrupted Plan** | `/resume [plan-name]` | **Resume Engine** | Active `.orchestrator/plans/<name>.md` | Locates first uncompleted phase `[ ]` -> verifies git status -> directs Worker to resume seamlessly |
 | **Adversarial Critique** | `/war-room <decision>` | **Stage 1B Gate** | War-Room Closed Deliberation Log | 5 Personas (Engineer, Devil's Advocate, Cynical User, Domain Expert, Maestro) to destroy weak assumptions |
 
 ---
 
 ## 5. End-to-End Workflow Lifecycles
 
-### 5.1 Case 1: Greenfield Project Build (`Mode A` / `/new-project`)
+### 5.1 Case 0: Brownfield Project Adoption (`Mode 0` / `/adopt`)
 
-Used when creating a new application, service, or multi-platform client from scratch.
+Used when copying this agent package into an **existing, established codebase** without rebuilding from scratch:
+
+```mermaid
+flowchart TD
+    Start(["/adopt"]) --> ScanRepo["1. Deep Exploration via @explore<br>• Scan package.json, Cargo.toml, go.mod, pyproject.toml<br>• Discover existing database schemas & migrations<br>• Identify platform clients (Web, Desktop, Mobile)<br>• Inspect CI/CD workflows & environment templates"]
+    
+    ScanRepo --> Synthesize["2. Synthesize Governance Artifacts<br>• STACK_AND_PATTERNS_MATRIX.md (Detected stack & toolchain)<br>• DATA_TOPOLOGY.md (Detected databases, caches & sync)<br>• DESIGN.md (Detected styling, tokens & component libraries)"]
+    
+    Synthesize --> ReviewUser["3. Review Baseline with User<br>Present discovered architecture & request adoption approval"]
+    
+    ReviewUser --> LockAdopted["4. Lock Architecture Baseline<br>Create ARCHITECTURE_LOCK.md with STATUS: LOCKED (ADOPTED)"]
+    
+    LockAdopted --> Unlocked["5. Autonomous Factory Unlocked!<br>Immediately ready for /feature, /fix, /refactor, /ui-polish & /audit"]
+```
+
+---
+
+### 5.2 Case 1: Greenfield Project Build (`Mode A` / `/new-project`)
+
+Used when creating a new application, service, or multi-platform client from scratch:
 
 ```mermaid
 sequenceDiagram
@@ -209,9 +238,9 @@ sequenceDiagram
 
 ---
 
-### 5.2 Case 2: Feature Evolution or Upgrade (`Mode B` / `/feature`)
+### 5.3 Case 2: Feature Evolution or Upgrade (`Mode B` / `/feature`)
 
-Used when adding a new endpoint, screen, workflow, or third-party integration to an existing codebase.
+Used when adding a new endpoint, screen, workflow, or third-party integration:
 
 ```mermaid
 flowchart TD
@@ -236,9 +265,9 @@ flowchart TD
 
 ---
 
-### 5.3 Case 3: Bug Fixing & Incident Resolution (`Mode C` / `/fix`)
+### 5.4 Case 3: Bug Fixing & Incident Resolution (`Mode C` / `/fix`)
 
-Used to triage, reproduce, and surgically eliminate bugs using strict Test-Driven Development (TDD).
+Used to triage, reproduce, and surgically eliminate bugs using strict Test-Driven Development (TDD):
 
 ```mermaid
 flowchart TD
@@ -260,15 +289,15 @@ flowchart TD
 
 ---
 
-### 5.4 Case 4: UI/UX Enhancement & Anti-Slop Polish (`/ui-polish`)
+### 5.5 Case 4: UI/UX Enhancement & Anti-Slop Polish (`/ui-polish`)
 
-Used to eliminate AI visual tropes, elevate aesthetic quality, and enforce platform-specific craft standards.
+Used to eliminate AI visual tropes, elevate aesthetic quality, and enforce platform craft standards:
 
 ```mermaid
 flowchart TD
     UIPolish(["/ui-polish <target screen/component>"]) --> LoadSkill["1. Load ui-craft-and-anti-slop Skill<br>Read craft-floor.md & native-android-ios.md"]
     
-    LoadSkill --> ReviewAudit["2. Visual & Architectural Review<br>• WCAG 2.2 AA Contrast (>= 4.5:1)<br>• Tabular Numbers on financial/numeric data<br>• Full RTL Bi-directional Survival<br>• Spacing, Typography & Focus Rings"]
+    LoadSkill --> ReviewAudit["2. Visual & Architectural Review (Tier 1)<br>• WCAG 2.2 AA Contrast (>= 4.5:1)<br>• Tabular Numbers on financial/numeric data<br>• Full RTL Bi-directional Survival<br>• Spacing, Typography & Focus Rings"]
     
     ReviewAudit --> SlopScan["3. AI-Slop Checklist Scan<br>❌ Nested cards inside cards<br>❌ Generic purple/blue AI gradients<br>❌ Low-contrast gray-on-gray text<br>❌ Redundant decorative eyebrow pills<br>❌ Unstyled browser focus rings/scrollbars"]
     
@@ -282,45 +311,38 @@ flowchart TD
     FluidCheck --> WriteUIPlan
 
     WriteUIPlan --> ExecUI["5. Direct worker-executor<br>Apply styles, typography, layouts & assets"]
-    ExecUI --> VerifyBuild["6. Verify Build & Visual Integrity<br>Typecheck + CSS linting + Accessibility audit"]
+    ExecUI --> VerifyQA["6. Verify via qa-test-assurance<br>Visual, accessibility & RTL verification"]
 ```
 
 ---
 
-### 5.5 Case 5: Full Quality, Security & Clean Code Audit Gate (`/audit`)
+### 5.6 Case 5: Tier 4 Zero-Downtime Database Migration (`/migrate`)
 
-Used before release, pull requests, or deployment to verify high-reliability standards.
+Used for safe, zero-downtime relational or vector database migrations:
 
 ```mermaid
 flowchart LR
-    subgraph Trigger ["Audit Request"]
-        AuditCmd["/audit [scope]"]
+    subgraph P1 ["Phase 1: Expand"]
+        E1["Add new column/table<br>Nullable or default value"]
+        E2["Deploy dual-write adapter"]
     end
 
-    subgraph QAGate ["Gate 1: Functional Test Assurance"]
-        QAWorker["🧪 qa-test-assurance"]
-        QARun["• Unit & Component Tests<br>• Contract & API Integration<br>• Concurrency & Race Tests<br>• E2E User Journeys"]
-        QAReport["📄 artifacts/qa-reports/<task>/report.json<br>(8 Strict Test States)"]
-        QAWorker --> QARun --> QAReport
+    subgraph P2 ["Phase 2: Migrate"]
+        M1["Backfill historical records<br>Bounded idempotent batches"]
+        M2["Verify backfill consistency"]
     end
 
-    subgraph SecOpsGate ["Gate 2: AppSec & Clean Code Gate"]
-        SecWorker["🛡️ secops-auditor"]
-        SecRun["• OWASP ASVS / MASVS Audit<br>• 22 Clean Code Sections<br>• 7-Day Package Cooldown<br>• IPC Escape & Tenant Isolation"]
-        SecMatrix["📋 SECURITY_EVIDENCE_MATRIX.md<br>(Section J2 Evidence Table)"]
-        SecWorker --> SecRun --> SecMatrix
+    subgraph P3 ["Phase 3: Switch"]
+        S1["Switch reads to new schema"]
+        S2["Switch primary writes to new schema"]
     end
 
-    subgraph Synthesis ["Gate 3: Manager Decision"]
-        Decision{"All Gates Pass?"}
-        Verdict["5-Bullet Strict Final Report<br>• Changes<br>• Decisions<br>• Verification<br>• Limitations<br>• Runtime/Workspace"]
+    subgraph P4 ["Phase 4: Contract"]
+        C1["Deprecate legacy adapter"]
+        C2["Safely drop old column/table"]
     end
 
-    AuditCmd --> QAWorker
-    AuditCmd --> SecWorker
-    QAReport --> Decision
-    SecMatrix --> Decision
-    Decision --> Verdict
+    P1 --> P2 --> P3 --> P4
 ```
 
 ---
@@ -339,7 +361,7 @@ Because **deep architectural reasoning** (low token volume, high strategic risk)
 | **`polyglot-data-architect.md`** | **`Flash`** | Low | Designs structured `Zod`/`TypeBox` contracts, `PostgreSQL` schemas, `Redis` patterns, and `Expand -> Migrate -> Switch -> Contract` migrations governed by `polyglot-db-selector`. |
 | **`cross-platform-ui.md`** | **`Flash`** | Low – Medium | Designs 5-platform UI components, `WCAG 2.2 AA` contrast, `RTL` layouts, and enforces `DESIGN.md` + `ui-craft-and-anti-slop` (`Material 3` & `Apple HIG`). |
 | **`devops-k8s-cloudflare-sre.md`** | **`Flash`** | Low | Produces declarative `Dockerfile`, `Kubernetes/Helm`, `OpenTelemetry`, and Multi-OS `GitHub Actions` blueprints governed by `docker-k8s-cicd-blueprint`. |
-| **`qa-test-assurance.md`** | **`Flash`** | Medium – High | Writes and executes Unit, Integration, Concurrency, and E2E test suites rapidly against `packages/shared-contracts` and emits `report.json`. |
+| **`qa-test-assurance.md`** | **`Flash`** | Medium – High | Writes and executes Unit, Integration, Concurrency, and E2E test suites rapidly across multi-platform test frameworks (`vitest`, `pytest`, `cargo test`, `go test`, `gradle`) and emits `report.json`. |
 | **`mcp-seo-geo-agent.md`** | **`Flash Lite`** | Low | Generates standardized protocol & discovery templates (`robots.txt`, `llms.txt`, `XML Sitemaps`, `JSON-LD`, `IndexNow`, `ASO`, and `MCP` schemas) governed by `04-universal-seo-ai-search-policy.md`. |
 
 ### Built-In OpenCode Agents (`opencode.json`):
@@ -360,7 +382,11 @@ opencode
 `architect-orchestrator` automatically loads as your default primary agent.
 
 ### Everyday Slash Commands
-- **Start a new multi-platform project:**
+- **Adopt an existing project:**
+  ```text
+  /adopt Scan this existing repository and lock its architecture baseline.
+  ```
+- **Start a new greenfield project:**
   ```text
   /new-project Build a high-performance offline-first inventory management system for Web, Windows, and Android.
   ```
@@ -376,9 +402,25 @@ opencode
   ```text
   /ui-polish Review the dashboard cards and tables for RTL support, WCAG contrast, and Anti-AI Slop compliance.
   ```
+- **Refactor messy code:**
+  ```text
+  /refactor Extract Hexagonal ports and adapters from the legacy monolithic payment handler.
+  ```
+- **Run zero-downtime DB migration:**
+  ```text
+  /migrate Migrate user profile metadata from PostgreSQL JSONB to dedicated columns with backward compatibility.
+  ```
 - **Run comprehensive QA & Security Audit:**
   ```text
   /audit Verify the entire codebase before release v1.2.0.
+  ```
+- **Prepare release:**
+  ```text
+  /release Prepare release v1.2.0 across Web, Windows, Linux, Android, and Apple clients.
+  ```
+- **Resume an interrupted session:**
+  ```text
+  /resume Continue the in-progress feature plan.
   ```
 - **Convene the War-Room on a tough technical decision:**
   ```text

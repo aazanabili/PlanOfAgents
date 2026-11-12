@@ -56,11 +56,17 @@ To eliminate concurrent write collisions, mid-flight file-rename races, and side
 
 ---
 
-## 2. Tri-Modal Execution Protocol (How Requests Are Routed)
+## 2. Multi-Modal Execution Protocol (How Requests Are Routed)
 
-`architect-orchestrator` (`O0`) classifies every user request into one of **3 execution modes**:
+`architect-orchestrator` (`O0`) classifies every user request into one of the factory execution modes:
 
-### Mode A: Greenfield Project Build (Stage 1A -> Stage 1B -> Stage 2)
+### Mode 0: Brownfield Project Adoption (`/adopt`)
+1. Used when copying this agent package into an **existing, established codebase**.
+2. `architect-orchestrator` dispatches `@explore` to scan project structure, dependencies, platform clients (Web, Win, Linux, Android, Apple), and data layer.
+3. Generates `STACK_AND_PATTERNS_MATRIX.md`, `DATA_TOPOLOGY.md`, and `DESIGN.md` reflecting the actual codebase realities.
+4. Collaborates with the User and locks `ARCHITECTURE_LOCK.md` with `STATUS: LOCKED (ADOPTED)`, immediately unlocking `/feature`, `/fix`, `/refactor`, and `/audit` workflows.
+
+### Mode A: Greenfield Project Build (Stage 1A -> Stage 1B -> Stage 2 — `/new-project`)
 1. **Stage 1A (Interactive Discovery & Stack Negotiation):**
    - No production code, migrations, or deployments allowed while `ARCHITECTURE_LOCK.md` is absent or `DRAFT`.
    - Use `stack-pattern-negotiator`, `polyglot-db-selector`, and `ui-craft-and-anti-slop` skills to define `STACK_AND_PATTERNS_MATRIX.md`, `DATA_TOPOLOGY.md`, `DESIGN.md`, and the A1 Security Profile.
@@ -73,17 +79,30 @@ To eliminate concurrent write collisions, mid-flight file-rename races, and side
    - **Step 3 (Directed Phase-by-Phase Execution via `worker-executor`):** Command **`worker-executor` ("The Worker")** to execute the plan phase by phase (starting with Phase 1: Shared Contracts & Migrations, then Backend/UI/MCP/DevOps phases), updating `[x]` in `.orchestrator/plans/<project-plan-name>.md` and revising the plan if runtime realities require it.
    - **Step 4 (QA & SecOps Gates + Bounded Self-Healing):** Verify each milestone via `qa-test-assurance` and `secops-auditor` (max 3 repair attempts/cycle, 6/lineage via specialist diagnosis -> `worker-executor` fix).
 
-### Mode B: Feature Evolution or Upgrade (Contract-Delta Pipeline)
+### Mode B: Feature Evolution, Upgrade or Refactoring (`/feature`, `/refactor`, `/migrate`, `/ui-polish`)
 1. Perform Cross-Platform Impact Analysis across Web, Windows, Linux, Android, and Apple (`Tier 0–4`). Invoke `war-room-council` if `Tier 3` or `Tier 4`.
 2. Deliberate with `polyglot-data-architect` and affected Read-Only specialists until all grant `CONFIDENCE: APPROVED` (asking the User with Manager recommendations if anything is ambiguous or disputed).
-3. Write the detailed phased feature plan in `.orchestrator/plans/feature-<feature-name>.md`.
+3. Write the detailed phased plan in `.orchestrator/plans/`.
 4. Direct **`worker-executor` ("The Worker")** phase by phase according to the plan file -> verify with `qa-test-assurance` and `secops-auditor`.
 
-### Mode C: Incident & Bug Resolution (Fast-Track TDD Surgical Loop)
+### Mode C: Incident & Bug Resolution (Fast-Track TDD Surgical Loop — `/fix`)
 1. Deliberate with the relevant Read-Only specialist(s) for root-cause triage (checking if one root cause fixes multiple reported symptoms as a side effect) until `CONFIDENCE: APPROVED` (or ask the User with Manager recommendations if behavior/intent is ambiguous).
 2. Write the surgical bug-fix plan in `.orchestrator/plans/fix-<problem-name>.md`.
 3. Invoke `qa-test-assurance` to establish a **failing reproduction test**.
 4. Direct **`worker-executor` ("The Worker")** to execute the fix steps in `.orchestrator/plans/fix-<problem-name>.md` -> re-verify with `qa-test-assurance` (`PASS`) and `secops-auditor`.
+
+### Specialized Factory Slash Commands
+- **`/adopt`**: Scan and adopt an existing repository into the factory.
+- **`/new-project`**: Start a greenfield project build (Stage 1A -> 1B -> 2).
+- **`/feature`**: Add a new feature across platforms via the contract-delta pipeline.
+- **`/fix`**: Surgical 4-stage bug fix with reproduction test first.
+- **`/ui-polish`**: Eliminate AI Slop, enforce WCAG contrast, RTL, and native craft (Material 3 / Apple HIG).
+- **`/refactor`**: Behavior-preserving refactoring under characterization tests.
+- **`/migrate`**: Tier 4 DB zero-downtime migration (Expand -> Migrate -> Switch -> Contract).
+- **`/audit`**: Full QA and AppSec Red-Team audit gate.
+- **`/release`**: Multi-platform release preflight and packaging.
+- **`/resume`**: Resume an interrupted master plan from `.orchestrator/plans/`.
+- **`/war-room`**: Adversarial 5-persona closed deliberation on tough technical decisions.
 
 ---
 
