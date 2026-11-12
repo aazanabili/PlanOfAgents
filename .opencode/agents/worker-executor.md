@@ -14,7 +14,16 @@ permissions:
     resource: "*.env.*"
     effect: deny
   - action: read
+    resource: "*.pem"
+    effect: deny
+  - action: read
+    resource: "*.key"
+    effect: deny
+  - action: read
     resource: "*.env.example"
+    effect: allow
+  - action: read
+    resource: "*.env.template"
     effect: allow
   - action: edit
     resource: "*"
@@ -26,19 +35,28 @@ permissions:
     resource: "*.env.*"
     effect: deny
   - action: edit
+    resource: "*.pem"
+    effect: deny
+  - action: edit
+    resource: "*.key"
+    effect: deny
+  - action: edit
     resource: "*.env.example"
+    effect: allow
+  - action: edit
+    resource: "*.env.template"
     effect: allow
   - action: edit
     resource: "SECURITY_EVIDENCE_MATRIX.md"
     effect: deny
   - action: edit
+    resource: "artifacts/secops-reports/*"
+    effect: deny
+  - action: edit
     resource: "artifacts/qa-reports/*"
     effect: deny
   - action: edit
-    resource: ".orchestrator/plans/*"
-    effect: deny
-  - action: edit
-    resource: ".orchestrator/proposals/*"
+    resource: ".orchestrator/*"
     effect: deny
   - action: edit
     resource: "ARCHITECTURE_LOCK.md"
@@ -99,6 +117,12 @@ permissions:
     effect: deny
   - action: shell
     resource: "git clean -fd*"
+    effect: deny
+  - action: shell
+    resource: "git push --force*"
+    effect: deny
+  - action: shell
+    resource: "git push -f*"
     effect: deny
   - action: subagent
     resource: "*"

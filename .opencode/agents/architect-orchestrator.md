@@ -15,7 +15,16 @@ permissions:
     resource: "*.env.*"
     effect: deny
   - action: read
+    resource: "*.pem"
+    effect: deny
+  - action: read
+    resource: "*.key"
+    effect: deny
+  - action: read
     resource: "*.env.example"
+    effect: allow
+  - action: read
+    resource: "*.env.template"
     effect: allow
   - action: edit
     resource: "*"
@@ -42,8 +51,20 @@ permissions:
     resource: "PRODUCT.md"
     effect: allow
   - action: edit
-    resource: "docs/adr/*"
+    resource: "docs/*"
     effect: allow
+  - action: edit
+    resource: ".opencode/*"
+    effect: deny
+  - action: edit
+    resource: "opencode.json"
+    effect: deny
+  - action: edit
+    resource: "AGENTS.md"
+    effect: deny
+  - action: edit
+    resource: "*.env*"
+    effect: deny
   - action: shell
     resource: "*"
     effect: allow
@@ -51,7 +72,16 @@ permissions:
     resource: "git reset --hard*"
     effect: deny
   - action: shell
+    resource: "git checkout -- ."
+    effect: deny
+  - action: shell
     resource: "git clean -fd*"
+    effect: deny
+  - action: shell
+    resource: "git push --force*"
+    effect: deny
+  - action: shell
+    resource: "git push -f*"
     effect: deny
   - action: subagent
     resource: "*"

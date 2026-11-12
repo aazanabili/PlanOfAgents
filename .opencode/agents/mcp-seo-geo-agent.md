@@ -14,13 +14,28 @@ permissions:
     resource: "*.env.*"
     effect: deny
   - action: read
+    resource: "*.pem"
+    effect: deny
+  - action: read
+    resource: "*.key"
+    effect: deny
+  - action: read
     resource: "*.env.example"
+    effect: allow
+  - action: read
+    resource: "*.env.template"
     effect: allow
   - action: edit
     resource: "*"
     effect: deny
   - action: edit
     resource: ".orchestrator/proposals/*"
+    effect: allow
+  - action: edit
+    resource: "*.env*"
+    effect: deny
+  - action: shell
+    resource: "*"
     effect: allow
   - action: shell
     resource: "rm *"
@@ -41,13 +56,22 @@ permissions:
     resource: "git clean*"
     effect: deny
   - action: shell
+    resource: "git push*"
+    effect: deny
+  - action: shell
     resource: "pnpm add*"
     effect: deny
   - action: shell
     resource: "pnpm install*"
     effect: deny
   - action: shell
+    resource: "pnpm remove*"
+    effect: deny
+  - action: shell
     resource: "npm *"
+    effect: deny
+  - action: shell
+    resource: "yarn *"
     effect: deny
   - action: subagent
     resource: "*"
