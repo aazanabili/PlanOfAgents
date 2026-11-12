@@ -56,6 +56,15 @@ permissions:
     resource: "PRODUCT.md"
     effect: deny
   - action: edit
+    resource: ".opencode/*"
+    effect: deny
+  - action: edit
+    resource: "opencode.json"
+    effect: deny
+  - action: edit
+    resource: "AGENTS.md"
+    effect: deny
+  - action: edit
     resource: "*.test.*"
     effect: deny
   - action: edit
@@ -65,10 +74,19 @@ permissions:
     resource: "tests/*"
     effect: deny
   - action: edit
+    resource: "*tests/*"
+    effect: deny
+  - action: edit
     resource: "__tests__/*"
     effect: deny
   - action: edit
+    resource: "*__tests__/*"
+    effect: deny
+  - action: edit
     resource: "e2e/*"
+    effect: deny
+  - action: edit
+    resource: "*e2e/*"
     effect: deny
   - action: shell
     resource: "*"

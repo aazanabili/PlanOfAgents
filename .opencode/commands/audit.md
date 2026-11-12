@@ -8,5 +8,5 @@ Run the **Full QA + SecOps + Clean Code Audit Gate** on the following scope (or 
 $ARGUMENTS
 
 1. Dispatch `qa-test-assurance` to execute risk-tiered verification tests and emit `artifacts/qa-reports/<task-id>/<run-id>/report.json`.
-2. Dispatch `secops-auditor` to audit the codebase/diff against the Clean Code Policy (`01-clean-code-policy.md`) and Cross-Platform Security Policy (`02-cross-platform-security-policy.md`), updating `SECURITY_EVIDENCE_MATRIX.md`.
+2. Dispatch `secops-auditor` to audit the codebase/diff against the Clean Code Policy (`.opencode/rules/01-clean-code-policy.md`) and Cross-Platform Security Policy (`.opencode/rules/02-cross-platform-security-policy.md`), updating `SECURITY_EVIDENCE_MATRIX.md`.
 3. Conclude with the mandatory **5-bullet Strict Final Report**.

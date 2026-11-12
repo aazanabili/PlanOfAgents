@@ -29,14 +29,32 @@ permissions:
     resource: "tests/*"
     effect: allow
   - action: edit
+    resource: "*tests/*"
+    effect: allow
+  - action: edit
     resource: "__tests__/*"
+    effect: allow
+  - action: edit
+    resource: "*__tests__/*"
     effect: allow
   - action: edit
     resource: "e2e/*"
     effect: allow
   - action: edit
+    resource: "*e2e/*"
+    effect: allow
+  - action: edit
     resource: "artifacts/qa-reports/*"
     effect: allow
+  - action: edit
+    resource: ".opencode/*"
+    effect: deny
+  - action: edit
+    resource: "opencode.json"
+    effect: deny
+  - action: edit
+    resource: "AGENTS.md"
+    effect: deny
   - action: edit
     resource: "*.env*"
     effect: deny

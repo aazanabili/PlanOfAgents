@@ -82,3 +82,28 @@ artifacts/secops-reports/
    - Once approved, `architect-orchestrator` writes the exhaustive phased plan in `.orchestrator/plans/<name>.md` and directs **`worker-executor` ("The Worker")** phase by phase.
 3. **3-Tier Model Optimization (`Pro` / `Flash` / `Flash Lite`):**
    - Each agent file in `.opencode/agents/*.md` includes a `# Recommended Model Tier:` header comment so you can either inherit the active UI model (default) or uncomment `# model:` to pin `Pro`, `Flash`, or `Flash Lite` models per agent.
+
+---
+
+## 3. Recommended Model Tier Matrix (`Pro` vs. `Flash` vs. `Flash Lite`)
+
+Because **deep architectural reasoning** (low token volume, high strategic risk) is strictly separated from **step-by-step code writing and testing** (high token volume, guided by `.orchestrator/plans/<name>.md`), assigning models across 3 tiers (`Pro`, `Flash`, `Flash Lite`) delivers **maximum quality while saving 70%–80% of total token cost**:
+
+| Agent File (`.opencode/agents/`) | Recommended Tier | Token Volume | Why This Tier Is Optimal |
+| :--- | :---: | :---: | :--- |
+| **`architect-orchestrator.md`** | **`Pro`** | Low – Medium | Central brain: negotiates stack, resolves inter-specialist disputes, provides Manager recommendations to the user, and authors the master blueprint in `.orchestrator/plans/<name>.md`. |
+| **`war-room-council.md`** | **`Pro`** | Very Low (Rarely invoked) | Simulates 5 adversarial personas from First Principles to expose fatal flaws and second-order scaling/security disasters before locking architecture. |
+| **`core-backend-fintech.md`** | **`Pro`** | Low (Read-Only Planner) | Designs distributed concurrency locks, fencing tokens, `BullMQ` workflows, and `BigInt` Double-Entry financial ledgers where a single logic flaw is catastrophic. |
+| **`secops-auditor.md`** | **`Pro`** | Low – Medium | Hunts multi-file vulnerabilities (`IDOR`, `Tauri/Electron IPC Escape`, `Race Conditions`, `Tenant Isolation Leaks`) and eliminates false positives via adversarial disproval. |
+| **`worker-executor.md`** ("The Worker") | **`Flash`** | **Very High (60%+ of project)** | **Biggest Cost Saver:** Executes the already-written, step-by-step plan in `.orchestrator/plans/<name>.md` and runs `typecheck`/`lint`/`build`. Using `Flash` instead of `Pro` cuts 75% of coding cost while avoiding the syntax/edit failures of `Flash Lite`. |
+| **`polyglot-data-architect.md`** | **`Flash`** | Low | Designs structured `Zod`/`TypeBox` contracts, `PostgreSQL` schemas, `Redis` patterns, and `Expand -> Migrate -> Switch -> Contract` migrations governed by `polyglot-db-selector`. |
+| **`cross-platform-ui.md`** | **`Flash`** | Low – Medium | Designs 5-platform UI components, `WCAG 2.2 AA` contrast, `RTL` layouts, and enforces `DESIGN.md` + `ui-craft-and-anti-slop` (`Material 3` & `Apple HIG`). |
+| **`devops-k8s-cloudflare-sre.md`** | **`Flash`** | Low | Produces declarative `Dockerfile`, `Kubernetes/Helm`, `OpenTelemetry`, and Multi-OS `GitHub Actions` blueprints governed by `docker-k8s-cicd-blueprint`. |
+| **`qa-test-assurance.md`** | **`Flash`** | Medium – High | Writes and executes Unit, Integration, Concurrency, and E2E test suites rapidly against `packages/shared-contracts` and emits `report.json`. |
+| **`mcp-seo-geo-agent.md`** | **`Flash Lite`** | Low | Generates standardized protocol & discovery templates (`robots.txt`, `llms.txt`, `XML Sitemaps`, `JSON-LD`, `IndexNow`, `ASO`, and `MCP` schemas) governed by `04-universal-seo-ai-search-policy.md`. |
+
+### Optional Built-In OpenCode Agents (`opencode.json`):
+- **`plan` (Primary):** Recommended **`Pro`** (when used manually via `Tab` for architectural exploration).
+- **`build` (Primary) & `general` (Subagent):** Recommended **`Flash`** (or **`Pro`** for complex ad-hoc debugging).
+- **`explore` (Subagent):** Recommended **`Flash Lite`** (ultra-fast, read-only codebase search and file discovery).
+
