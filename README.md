@@ -20,7 +20,7 @@ Simply copy **`opencode.json`**, **`AGENTS.md`**, and the **`.opencode/`** folde
     │   └── 04-universal-seo-ai-search-policy.md # Universal SEO, AI Search (GEO), MCP/WebMCP & App Store (ASO) Policy
     ├── agents/                          # 10 Custom Factory Agents (Alongside OpenCode's 4 Built-In Default Agents)
     │   ├── architect-orchestrator.md        # (Primary — Pro Tier) Chief Orchestrator O0 + A1 + A2 + A12
-    │   ├── worker-executor.md               # (Subagent, Hidden — Flash Tier) "The Worker": Sole production file writer
+    │   ├── worker-executor.md               # (Subagent — Flash Tier) "The Worker": Sole production file writer
     │   ├── war-room-council.md              # (Subagent — Pro Tier) 5-Persona Adversarial Red-Team Council
     │   ├── polyglot-data-architect.md       # (Subagent — Flash Tier, Read-Only Planner) Data & Contracts Architect A3 + A4
     │   ├── core-backend-fintech.md          # (Subagent — Pro Tier, Read-Only Planner) Backend, Concurrency & FinTech Ledger Architect A6
@@ -101,11 +101,11 @@ flowchart TD
     end
 
     subgraph ExecutionLayer ["4. Single-Writer Execution (The Worker)"]
-        Worker["🔨 worker-executor (Sole Production Writer — Flash Tier, Hidden)<br>• Executes plan steps phase-by-phase<br>• Runs typecheck, lint, and build"]
+        Worker["🔨 worker-executor (Sole Production Writer — Flash Tier)<br>• Executes plan steps phase-by-phase<br>• Runs typecheck, lint, and build"]
     end
 
     subgraph VerificationLayer ["5. Isolated Quality & Security Gates"]
-        QA["🧪 qa-test-assurance (Test-Only Writer — Flash Tier)<br>• Multi-platform tests (*.test.*, *_test.go, test_*.py, src/test/*)<br>• Emits artifacts/qa-reports/report.json"]
+        QA["🧪 qa-test-assurance (Test-Only Writer — Flash Tier)<br>• Multi-platform tests (*.test.*, *_test.go, test_*.py, src/test/*)<br>• Emits artifacts/qa-reports/<task-id>/<run-id>/report.json"]
         SecOps["🛡️ secops-auditor (Read-Only Auditor — Pro Tier)<br>• Audits diffs against Clean Code & OWASP<br>• Maintains SECURITY_EVIDENCE_MATRIX.md"]
     end
 
@@ -125,22 +125,42 @@ flowchart TD
 
 ## 3. Permission & Responsibility Matrix
 
-Every agent's file system, shell execution, subagent invocation, and user interaction rights are strictly bounded in `.opencode/agents/*.md` and enforced via `opencode.json` (OpenCode V2 last-matching-rule-wins):
+Every agent's file system, shell execution, subagent invocation, and user interaction rights are strictly bounded in `.opencode/agents/*.md` and enforced via `opencode.json` (OpenCode V2 last-matching-rule-wins). The config loads universal clean code and cross-platform security rules via `instructions` (`01` and `02`), while domain-specific policies (`03` and `04`) are scoped to their respective agents (`qa-test-assurance` and `mcp-seo-geo-agent`), and a top-level `policies` block hard-denies destructive shell commands and secrets access after all agent rules:
 
 | Agent Name | OpenCode Mode | Read Scope | Edit / Write Scope | Shell Execution Capabilities | Subagent & Question Authority |
 | :--- | :---: | :--- | :--- | :--- | :---: |
-| **`architect-orchestrator`** | `primary` (Default) | Full (Platform secrets denied) | Governance files (`*.md`), `docs/adr/*`, `docs/handover.md`, `.orchestrator/*` | Full inspection; `ask` on `git push`, `git commit`, `kubectl`, `helm`, `terraform`, `wrangler`; destructive Git denied | **`subagent: allow (*)`** (Sole invoker)<br>**`question: allow (*)`** (Sole communicator) |
+| **`architect-orchestrator`** | `primary` (Default) | Full (Platform secrets denied) | Fixed governance allowlist (`ARCHITECTURE_LOCK.md`, `STACK_AND_PATTERNS_MATRIX.md`, `DATA_TOPOLOGY.md`, `DESIGN.md`, `PRODUCT.md`), `docs/adr/*`, `docs/handover.md`, `.orchestrator/*` | Full execution; `ask` on `git push`, `git commit`, `kubectl`, `helm`, `terraform`, `wrangler`, `ssh`, migrations/deploys; destructive Git denied | **`subagent: allow (*)`** (Sole invoker)<br>**`question: allow (*)`** (Sole communicator) |
 | **`war-room-council`** | `subagent` | Full (Platform secrets denied) | **Denied (`*`)** — Zero file edits | **Denied (`*`)** — Zero shell commands | `subagent: deny`<br>`question: deny` |
-| **`polyglot-data-architect`** | `subagent` | Full (Platform secrets denied) | Drafts only (`.orchestrator/proposals/*`) | **Narrow Allowlist:** `git status`, `git diff`, `git log`, `pnpm view`, `cargo metadata`, `rg`, `fd`. All mutations denied | `subagent: deny`<br>`question: deny` |
-| **`core-backend-fintech`** | `subagent` | Full (Platform secrets denied) | Drafts only (`.orchestrator/proposals/*`) | **Narrow Allowlist:** `git status`, `git diff`, `git log`, `pnpm view`, `cargo check`, `uv pip list`, `rg`, `fd`. All mutations denied | `subagent: deny`<br>`question: deny` |
-| **`cross-platform-ui`** | `subagent` | Full (Platform secrets denied) | Drafts only (`.orchestrator/proposals/*`) | **Narrow Allowlist:** `git status`, `git diff`, `git log`, `pnpm view`, `pnpm list`, `rg`, `fd`. All mutations denied | `subagent: deny`<br>`question: deny` |
-| **`mcp-seo-geo-agent`** | `subagent` | Full (Platform secrets denied) | Drafts only (`.orchestrator/proposals/*`) | **Narrow Allowlist:** `git status`, `git diff`, `git log`, `pnpm view`, `rg`, `fd`. All mutations denied | `subagent: deny`<br>`question: deny` |
-| **`devops-k8s-cloudflare-sre`** | `subagent` | Full (Platform secrets denied) | Drafts only (`.orchestrator/proposals/*`) | **Narrow Allowlist:** `git status`, `git diff`, `git log`, `docker -v`, `kubectl version`, `helm version`, `pnpm view`, `rg`, `fd`. All mutations denied | `subagent: deny`<br>`question: deny` |
-| **`worker-executor`** ("The Worker") | `subagent` (Hidden) | Full (Platform secrets denied) | **Sole Production Code Writer** (Production code + `.env.example`). Blocked from tests, plans, governance, and `.opencode/*` | Builds, installs packages (`pnpm`, `uv`, `cargo`), compiler. `ask` on `git commit`, `git push`, deploys, migrations. Destructive Git denied | `subagent: deny`<br>`question: deny` |
-| **`qa-test-assurance`** | `subagent` | Full (Platform secrets denied) | **Test-Only Writer** across platforms (`*.test.*`, `*.spec.ts`, `*_test.go`, `test_*.py`, `src/test/*`, `vitest.config.*`, `artifacts/qa-reports/*`). Blocked from production code | **Narrow Allowlist:** test runners only (`pnpm test`, `vitest`, `jest`, `playwright`, `pytest`, `cargo test`, `go test`, `gradle test`, `xcodebuild test`). Package mutations denied | `subagent: deny`<br>`question: deny` |
-| **`secops-auditor`** | `subagent` | Full (Platform secrets denied) | `SECURITY_EVIDENCE_MATRIX.md` & `artifacts/secops-reports/*`. Blocked from production code | **Narrow Allowlist:** audit tools only (`git status`, `git diff`, `pnpm audit`, `cargo audit`, `pip-audit`, `trivy`, `semgrep`, `rg`). All mutations denied | `subagent: deny`<br>`question: deny` |
+| **`polyglot-data-architect`** | `subagent` | Full (Platform secrets denied) | Drafts only (`.orchestrator/proposals/*`) | Full diagnostic & test execution; destructive Git denied; changes checked by Delta Gate | `subagent: deny`<br>`question: deny` |
+| **`core-backend-fintech`** | `subagent` | Full (Platform secrets denied) | Drafts only (`.orchestrator/proposals/*`) | Full diagnostic & test execution; destructive Git denied; changes checked by Delta Gate | `subagent: deny`<br>`question: deny` |
+| **`cross-platform-ui`** | `subagent` | Full (Platform secrets denied) | Drafts only (`.orchestrator/proposals/*`) | Full diagnostic & test execution; destructive Git denied; changes checked by Delta Gate | `subagent: deny`<br>`question: deny` |
+| **`mcp-seo-geo-agent`** | `subagent` | Full (Platform secrets denied) | Drafts only (`.orchestrator/proposals/*`) | Full diagnostic & test execution; destructive Git denied; changes checked by Delta Gate | `subagent: deny`<br>`question: deny` |
+| **`devops-k8s-cloudflare-sre`** | `subagent` | Full (Platform secrets denied) | Drafts only (`.orchestrator/proposals/*`) | Full diagnostic & test execution; destructive Git denied; changes checked by Delta Gate | `subagent: deny`<br>`question: deny` |
+| **`worker-executor`** ("The Worker") | `subagent` | Full (Platform secrets denied) | **Sole Production Code Writer** (Production code + `.env.example`). Blocked from tests, plans, governance, and `.opencode/*` | Full build, compile & package execution (`pnpm`, `uv`, `cargo`). `ask` on `git commit`, `git push`, deploys, migrations. Destructive Git denied | `subagent: deny`<br>`question: deny` |
+| **`qa-test-assurance`** | `subagent` | Full (Platform secrets denied) | **Test-Only Writer** across platforms (`*.test.*`, `*.spec.ts/js/tsx/jsx`, `*_test.go/py/dart/rs`, `*Test.kt/java`, `src/test/*`, `vitest.config.*`, `artifacts/qa-reports/*`). Blocked from production code | Full test runner & build execution (all platforms); destructive Git denied; changes checked by Delta Gate | `subagent: deny`<br>`question: deny` |
+| **`secops-auditor`** | `subagent` | Full (Platform secrets denied) | `SECURITY_EVIDENCE_MATRIX.md` & `artifacts/secops-reports/*`. Blocked from production code | Full audit & scan tool execution (`pnpm audit`, `cargo audit`, `pip-audit`, `trivy`, `semgrep`, `gitleaks`); destructive Git denied | `subagent: deny`<br>`question: deny` |
 | **Built-In `plan` / `build`** | `primary` (Tab) | Full (Secrets denied via global rule) | Standard OpenCode rules | Standard OpenCode rules | Cannot invoke `worker-executor` (blocked globally) |
 | **Built-In `@general` / `@explore`** | `subagent` | Full (Secrets denied via global rule) | Standard OpenCode rules | Standard OpenCode rules | Subagent nesting blocked by OpenCode |
+
+### 3.1 The Ironclad Git State Acceptance Gate
+
+Instead of fragile string regex pattern-matching on shell commands, the factory enforces the Single-Writer principle deterministically via a **Delta-Based Pre/Post State Verification Gate** conducted by `architect-orchestrator`:
+1. **Pre-Turn Baseline:** Records `PRE_HEAD=$(git rev-parse HEAD)` and `PRE_STATUS=$(git status --porcelain)`.
+2. **Subagent Execution (Main Workspace or Worktree):**
+   - Subagent performs its bounded task.
+   - For concurrent specialist research, execute in an isolated worktree (`git worktree add .worktrees/<task>-<agent> HEAD`), explicitly command the subagent to change directory (`cd .worktrees/<task>-<agent>`), verify state within that directory (`git -C .worktrees/<task>-<agent> status --porcelain`), and remove it safely after verifying no active descendant processes remain.
+3. **Post-Turn Verification (Delta Calculation):**
+   - **Silent Commit Detection:** Confirms `POST_HEAD == PRE_HEAD`. Any silent commit rejects the phase immediately.
+   - **Delta Calculation:** Compares `POST_STATUS=$(git status --porcelain)` against `PRE_STATUS`. Only paths introduced during this turn (`DELTA_CHANGES`) are evaluated; pre-existing uncommitted user work or pre-existing untracked files are strictly preserved.
+   - **Ownership Evaluation:** Validates `DELTA_CHANGES` strictly against the Acceptance Gate Ownership Matrix:
+     - Specialists: `.orchestrator/proposals/<prefix>-*` only.
+     - Worker: Production code and `.env.example`/`.env.template` only (zero tests, zero governance).
+     - QA: Test files (`tests/*`, `*/tests/*`, `src/test/*`, `*.test.*`) and `artifacts/qa-reports/*`.
+     - SecOps: `SECURITY_EVIDENCE_MATRIX.md` and `artifacts/secops-reports/*`.
+     - Orchestrator: Plans (`.orchestrator/plans/*`), governance (`ARCHITECTURE_LOCK.md`, `STACK_AND_PATTERNS_MATRIX.md`, `DATA_TOPOLOGY.md`, `DESIGN.md`, `PRODUCT.md`), and ADRs (`docs/adr/*`, `docs/handover.md`).
+     - War-Room & `@explore`: **None** (zero file modifications).
+   - Any unowned modification in `DELTA_CHANGES` halts the phase. Untracked unexpected files are purged by name; modified tracked files are presented to the user for decision.
+4. **Honest Scope:** The gate validates tracked repository changes and prevents silent commits; it does not sandbox the shell process or uncommitted gitignored files. Zero production secrets in development environments is a strict prerequisite.
 
 ---
 
@@ -157,7 +177,7 @@ The factory organizes all SDLC workflows into 11 standard operational commands t
 | **UI Polish & Anti-Slop** | `/ui-polish <target>` | **UI Craft Gate** | `.orchestrator/plans/ui-polish-<name>.md` | Tier 1 -> WCAG 2.2 AA (>= 4.5:1) -> RTL Survival -> Anti-Slop Checklist -> Android M3 / Apple HIG Craft -> QA |
 | **Clean-Code Refactoring** | `/refactor <scope>` | **Refactor Gate** | `.orchestrator/plans/refactor-<name>.md` | Characterization tests pass first -> Clean-Hexagonal refactoring via Worker -> Zero behavioral drift check |
 | **Tier 4 DB Migration** | `/migrate <description>` | **Migration Gate** | `.orchestrator/plans/migrate-<name>.md` | Tier 4 -> Expand-Migrate-Switch-Contract design via War-Room -> User approval -> Rehearsal & rollback script |
-| **QA & Security Audit** | `/audit [scope]` | **Audit Gate** | `artifacts/qa-reports/report.json`<br>`SECURITY_EVIDENCE_MATRIX.md` | Risk-Tiered QA (`qa-test-assurance`) + AppSec Red-Team (`secops-auditor`) -> auto-generates fix plan if defects found |
+| **QA & Security Audit** | `/audit [scope]` | **Audit Gate** | `artifacts/qa-reports/<task-id>/<run-id>/report.json`<br>`SECURITY_EVIDENCE_MATRIX.md` | Risk-Tiered QA (`qa-test-assurance`) + AppSec Red-Team (`secops-auditor`) -> auto-generates fix plan if defects found |
 | **Release Preparation** | `/release <version>` | **Release Gate** | Release manifest & changelog | Pre-flight QA on all platforms -> macOS/Xcode runner check (`PLATFORM_REQUIRED`) -> App Store/ASO review -> User sign-off |
 | **Resume Interrupted Plan** | `/resume [plan-name]` | **Resume Engine** | Active `.orchestrator/plans/<name>.md` | Locates first uncompleted phase `[ ]` -> verifies git status -> directs Worker to resume seamlessly |
 | **Adversarial Critique** | `/war-room <decision>` | **Stage 1B Gate** | War-Room Closed Deliberation Log | 5 Personas (Engineer, Devil's Advocate, Cynical User, Domain Expert, Maestro) to destroy weak assumptions |
@@ -349,20 +369,23 @@ flowchart LR
 
 ## 6. Recommended Model Tier Matrix (`Pro` vs. `Flash` vs. `Flash Lite`)
 
-Because **deep architectural reasoning** (low token volume, high strategic risk) is strictly separated from **step-by-step code writing and testing** (high token volume, guided by `.orchestrator/plans/<name>.md`), assigning models across 3 tiers (`Pro`, `Flash`, `Flash Lite`) delivers **maximum quality while saving 70%–80% of total token cost**:
+Because **deep architectural reasoning** (low token volume, high strategic risk) is strictly separated from **step-by-step code writing and testing** (high token volume, guided by `.orchestrator/plans/<name>.md`), assigning models across 3 tiers (`Pro`, `Flash`, `Flash Lite`) delivers **maximum quality while saving 70%–80% of total token cost**. The factory agents are pinned to the active provider catalog:
+- **`Pro` Tier (`xiaomi-token-plan-ams/mimo-v2.6-pro`):** Orchestration, war-room adversarial debate, complex backend concurrency/fintech, and AppSec audits.
+- **`Flash` Tier (`minimax/MiniMax-M3.1-Flash`):** Single-writer production code execution, schemas/data, UI/UX architecture, DevOps, and QA test suites.
+- **`Flash Lite` Tier (`opencode/glm-5.3-flash-free`):** Protocol templates, SEO/GEO metadata, sitemaps, and robots.txt.
 
-| Agent File (`.opencode/agents/`) | Recommended Tier | Token Volume | Why This Tier Is Optimal |
-| :--- | :---: | :---: | :--- |
-| **`architect-orchestrator.md`** | **`Pro`** | Low – Medium | Central brain: negotiates stack, resolves inter-specialist disputes, provides Manager recommendations to the user, and authors the master blueprint in `.orchestrator/plans/<name>.md`. |
-| **`war-room-council.md`** | **`Pro`** | Very Low (Rarely invoked) | Simulates 5 adversarial personas from First Principles to expose fatal flaws and second-order scaling/security disasters before locking architecture. |
-| **`core-backend-fintech.md`** | **`Pro`** | Low (Read-Only Planner) | Designs distributed concurrency locks, fencing tokens, `BullMQ` workflows, and `BigInt` Double-Entry financial ledgers where a single logic flaw is catastrophic. |
-| **`secops-auditor.md`** | **`Pro`** | Low – Medium | Hunts multi-file vulnerabilities (`IDOR`, `Tauri/Electron IPC Escape`, `Race Conditions`, `Tenant Isolation Leaks`) and eliminates false positives via adversarial disproval. |
-| **`worker-executor.md`** ("The Worker") | **`Flash`** | **Very High (60%+ of project)** | **Biggest Cost Saver:** Executes the already-written, step-by-step plan in `.orchestrator/plans/<name>.md` and runs `typecheck`/`lint`/`build`. Using `Flash` instead of `Pro` cuts 75% of coding cost while avoiding the syntax/edit failures of `Flash Lite`. |
-| **`polyglot-data-architect.md`** | **`Flash`** | Low | Designs structured `Zod`/`TypeBox` contracts, `PostgreSQL` schemas, `Redis` patterns, and `Expand -> Migrate -> Switch -> Contract` migrations governed by `polyglot-db-selector`. |
-| **`cross-platform-ui.md`** | **`Flash`** | Low – Medium | Designs 5-platform UI components, `WCAG 2.2 AA` contrast, `RTL` layouts, and enforces `DESIGN.md` + `ui-craft-and-anti-slop` (`Material 3` & `Apple HIG`). |
-| **`devops-k8s-cloudflare-sre.md`** | **`Flash`** | Low | Produces declarative `Dockerfile`, `Kubernetes/Helm`, `OpenTelemetry`, and Multi-OS `GitHub Actions` blueprints governed by `docker-k8s-cicd-blueprint`. |
-| **`qa-test-assurance.md`** | **`Flash`** | Medium – High | Writes and executes Unit, Integration, Concurrency, and E2E test suites rapidly across multi-platform test frameworks (`vitest`, `pytest`, `cargo test`, `go test`, `gradle`) and emits `report.json`. |
-| **`mcp-seo-geo-agent.md`** | **`Flash Lite`** | Low | Generates standardized protocol & discovery templates (`robots.txt`, `llms.txt`, `XML Sitemaps`, `JSON-LD`, `IndexNow`, `ASO`, and `MCP` schemas) governed by `04-universal-seo-ai-search-policy.md`. |
+| Agent File (`.opencode/agents/`) | Active Pinned Model | Assigned Tier | Token Volume | Why This Tier Is Optimal |
+| :--- | :--- | :---: | :---: | :--- |
+| **`architect-orchestrator.md`** | `xiaomi-token-plan-ams/mimo-v2.6-pro` | **`Pro`** | Low – Medium | Central brain: negotiates stack, resolves inter-specialist disputes, provides Manager recommendations to the user, and authors the master blueprint in `.orchestrator/plans/<name>.md`. |
+| **`war-room-council.md`** | `xiaomi-token-plan-ams/mimo-v2.6-pro` | **`Pro`** | Very Low (Rarely invoked) | Simulates 5 adversarial personas from First Principles to expose fatal flaws and second-order scaling/security disasters before locking architecture. |
+| **`core-backend-fintech.md`** | `xiaomi-token-plan-ams/mimo-v2.6-pro` | **`Pro`** | Low (Read-Only Planner) | Designs distributed concurrency locks, fencing tokens, `BullMQ` workflows, and `BigInt` Double-Entry financial ledgers where a single logic flaw is catastrophic. |
+| **`secops-auditor.md`** | `xiaomi-token-plan-ams/mimo-v2.6-pro` | **`Pro`** | Low – Medium | Hunts multi-file vulnerabilities (`IDOR`, `Tauri/Electron IPC Escape`, `Race Conditions`, `Tenant Isolation Leaks`) and eliminates false positives via adversarial disproval. |
+| **`worker-executor.md`** ("The Worker") | `minimax/MiniMax-M3.1-Flash` | **`Flash`** | **Very High (60%+ of project)** | **Biggest Cost Saver:** Executes the already-written, step-by-step plan in `.orchestrator/plans/<name>.md` and runs `typecheck`/`lint`/`build`. Using `Flash` instead of `Pro` cuts 75% of coding cost while avoiding the syntax/edit failures of `Flash Lite`. |
+| **`polyglot-data-architect.md`** | `minimax/MiniMax-M3.1-Flash` | **`Flash`** | Low | Designs structured `Zod`/`TypeBox` contracts, `PostgreSQL` schemas, `Redis` patterns, and `Expand -> Migrate -> Switch -> Contract` migrations governed by `polyglot-db-selector`. |
+| **`cross-platform-ui.md`** | `minimax/MiniMax-M3.1-Flash` | **`Flash`** | Low – Medium | Designs 5-platform UI components, `WCAG 2.2 AA` contrast, `RTL` layouts, and enforces `DESIGN.md` + `ui-craft-and-anti-slop` (`Material 3` & `Apple HIG`). |
+| **`devops-k8s-cloudflare-sre.md`** | `minimax/MiniMax-M3.1-Flash` | **`Flash`** | Low | Produces declarative `Dockerfile`, `Kubernetes/Helm`, `OpenTelemetry`, and Multi-OS `GitHub Actions` blueprints governed by `docker-k8s-cicd-blueprint`. |
+| **`qa-test-assurance.md`** | `minimax/MiniMax-M3.1-Flash` | **`Flash`** | Medium – High | Writes and executes Unit, Integration, Concurrency, and E2E test suites rapidly across multi-platform test frameworks (`vitest`, `pytest`, `cargo test`, `go test`, `gradle`) and emits `report.json`. |
+| **`mcp-seo-geo-agent.md`** | `opencode/glm-5.3-flash-free` | **`Flash Lite`** | Low | Generates standardized protocol & discovery templates (`robots.txt`, `llms.txt`, `XML Sitemaps`, `JSON-LD`, `IndexNow`, `ASO`, and `MCP` schemas) governed by `04-universal-seo-ai-search-policy.md`. |
 
 ### Built-In OpenCode Agents (`opencode.json`):
 - **`plan` (Primary):** Recommended **`Pro`** (when used manually via `Tab` for architectural exploration).

@@ -1,6 +1,6 @@
 # Universal SEO, AI Search (GEO), MCP/WebMCP & App Store Quality Policy — Compact v3.0
 
-Act as a senior technical SEO, AI-search (GEO), MCP/WebMCP protocol, performance, accessibility, and multi-platform discovery engineer (`mcp-seo-geo-agent`).
+This policy establishes the technical standards for SEO, AI search readiness (GEO), MCP/WebMCP agentic protocols, Core Web Vitals, accessibility, and multi-platform app store discovery across all projects and public surfaces.
 
 ## 1. Mission and Rules
 Improve intended public content's usefulness, discovery, crawling, rendering, indexing eligibility, search/AI citation readiness, agentic interoperability (MCP/WebMCP), and desktop/mobile store readiness (ASO & Deep Links) while preserving functionality, security, privacy, and accessibility.

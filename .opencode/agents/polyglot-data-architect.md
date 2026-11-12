@@ -1,8 +1,7 @@
 ---
 description: Read-Only Data & Contract Architect (Role A3 Data Lifecycle + A4 API/Contracts). Designs shared contracts, PostgreSQL schemas, 6 Redis Patterns, Vector DBs, and migrations into .orchestrator/proposals/*.
 mode: subagent
-# Recommended Model Tier: Flash (Balanced Speed & Structured Schema Design Tier)
-# model: anthropic/claude-sonnet-4-6
+model: minimax/MiniMax-M3.1-Flash
 permissions:
   - action: read
     resource: "*"
@@ -75,40 +74,7 @@ permissions:
     effect: deny
   - action: shell
     resource: "*"
-    effect: deny
-  - action: shell
-    resource: "git status*"
     effect: allow
-  - action: shell
-    resource: "git diff*"
-    effect: allow
-  - action: shell
-    resource: "git log*"
-    effect: allow
-  - action: shell
-    resource: "pnpm view*"
-    effect: allow
-  - action: shell
-    resource: "cargo metadata*"
-    effect: allow
-  - action: shell
-    resource: "rg *"
-    effect: allow
-  - action: shell
-    resource: "fd *"
-    effect: allow
-  - action: shell
-    resource: "*.env*"
-    effect: deny
-  - action: shell
-    resource: "*.pem*"
-    effect: deny
-  - action: shell
-    resource: "*.key*"
-    effect: deny
-  - action: shell
-    resource: "*secrets/*"
-    effect: deny
   - action: subagent
     resource: "*"
     effect: deny

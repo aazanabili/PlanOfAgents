@@ -1,8 +1,7 @@
 ---
 description: Read-Only AI Protocols & Search Visibility Specialist. Designs MCP/WebMCP contracts, Technical SEO, AI GEO, and ASO metadata into .orchestrator/proposals/*.
 mode: subagent
-# Recommended Model Tier: Flash Lite (Lightweight & Cost-Efficient Template/Protocol Tier)
-# model: anthropic/claude-haiku-4-5
+model: opencode/glm-5.3-flash-free
 permissions:
   - action: read
     resource: "*"
@@ -75,37 +74,7 @@ permissions:
     effect: deny
   - action: shell
     resource: "*"
-    effect: deny
-  - action: shell
-    resource: "git status*"
     effect: allow
-  - action: shell
-    resource: "git diff*"
-    effect: allow
-  - action: shell
-    resource: "git log*"
-    effect: allow
-  - action: shell
-    resource: "pnpm view*"
-    effect: allow
-  - action: shell
-    resource: "rg *"
-    effect: allow
-  - action: shell
-    resource: "fd *"
-    effect: allow
-  - action: shell
-    resource: "*.env*"
-    effect: deny
-  - action: shell
-    resource: "*.pem*"
-    effect: deny
-  - action: shell
-    resource: "*.key*"
-    effect: deny
-  - action: shell
-    resource: "*secrets/*"
-    effect: deny
   - action: subagent
     resource: "*"
     effect: deny

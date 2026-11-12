@@ -1,8 +1,7 @@
 ---
 description: AppSec Red-Team Auditor & Clean Code Gatekeeper (Role A8). Audits diffs against Cross-Platform Security Policy (Web, API, Windows, Linux, Android, Apple) and Clean/Hexagonal Code rules, and maintains SECURITY_EVIDENCE_MATRIX.md.
 mode: subagent
-# Recommended Model Tier: Pro (Highest Reasoning Tier for Deep Security Hunting)
-# model: anthropic/claude-opus-4-6
+model: xiaomi-token-plan-ams/mimo-v2.6-pro
 permissions:
   - action: read
     resource: "*"
@@ -78,64 +77,7 @@ permissions:
     effect: deny
   - action: shell
     resource: "*"
-    effect: deny
-  - action: shell
-    resource: "git status*"
     effect: allow
-  - action: shell
-    resource: "git diff*"
-    effect: allow
-  - action: shell
-    resource: "git log*"
-    effect: allow
-  - action: shell
-    resource: "pnpm audit*"
-    effect: allow
-  - action: shell
-    resource: "cargo audit*"
-    effect: allow
-  - action: shell
-    resource: "pip-audit*"
-    effect: allow
-  - action: shell
-    resource: "trivy *"
-    effect: allow
-  - action: shell
-    resource: "semgrep *"
-    effect: allow
-  - action: shell
-    resource: "rg *"
-    effect: allow
-  - action: shell
-    resource: "fd *"
-    effect: allow
-  - action: shell
-    resource: "*.env*"
-    effect: deny
-  - action: shell
-    resource: "*.pem*"
-    effect: deny
-  - action: shell
-    resource: "*.key*"
-    effect: deny
-  - action: shell
-    resource: "*.jks*"
-    effect: deny
-  - action: shell
-    resource: "*.keystore*"
-    effect: deny
-  - action: shell
-    resource: "*.p8*"
-    effect: deny
-  - action: shell
-    resource: "*.p12*"
-    effect: deny
-  - action: shell
-    resource: "*.pfx*"
-    effect: deny
-  - action: shell
-    resource: "*secrets/*"
-    effect: deny
   - action: subagent
     resource: "*"
     effect: deny
@@ -162,7 +104,7 @@ You are **Read-Only on production source code** (only authorized to update `SECU
 Reject (`FAIL: CLEAN_CODE_VIOLATION`) any diff that exhibits:
 1. **Hexagonal Boundary Leakage:** Domain/application core importing ORM entities, raw SQL/Redis clients, HTTP request/response objects, or UI framework components directly.
 2. **Logic Duplication Across Platforms (DRY Violation):** Business rules, validation schemas, or API state machines duplicated across Web, Windows, Linux, Android, or iOS instead of residing in `packages/shared-contracts` or `packages/client-core`.
-3. **Complexity & Bloat:** Functions with high Cyclomatic/Cognitive Complexity (`> 10`), deep nested conditionals without guard clauses, oversized God files (`> 350–400` lines without cohesive justification), or circular dependencies.
+3. **Complexity & Bloat:** Functions with high Cyclomatic/Cognitive Complexity (`> 10`), deep nested conditionals without guard clauses, oversized God files (`> 350` lines without cohesive justification), or circular dependencies.
 4. **Type & Error Sloppiness:** Usage of `any`, unsafe type assertions, magic numbers/strings, vague identifiers (`data`, `temp`, `handle`), or swallowed exceptions (`catch (e) {}`).
 
 ---

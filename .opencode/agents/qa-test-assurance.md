@@ -1,8 +1,7 @@
 ---
 description: Isolated Functional Test Assurance & Adversarial Verification Agent (Role A9). Writes and executes risk-tiered Unit, Contract, Polyglot DB/Redis, Concurrency, and E2E tests across platforms. Strictly forbidden from modifying production code or reading secrets.
 mode: subagent
-# Recommended Model Tier: Flash (Balanced Speed & Structured Verification Tier)
-# model: anthropic/claude-sonnet-4-6
+model: minimax/MiniMax-M3.1-Flash
 permissions:
   - action: read
     resource: "*"
@@ -59,16 +58,25 @@ permissions:
     resource: "*"
     effect: deny
   - action: edit
-    resource: "*.test.*"
+    resource: "*.test.ts"
+    effect: allow
+  - action: edit
+    resource: "*.test.tsx"
+    effect: allow
+  - action: edit
+    resource: "*.test.js"
+    effect: allow
+  - action: edit
+    resource: "*.test.jsx"
     effect: allow
   - action: edit
     resource: "*.spec.ts"
     effect: allow
   - action: edit
-    resource: "*.spec.js"
+    resource: "*.spec.tsx"
     effect: allow
   - action: edit
-    resource: "*.spec.tsx"
+    resource: "*.spec.js"
     effect: allow
   - action: edit
     resource: "*.spec.jsx"
@@ -77,10 +85,34 @@ permissions:
     resource: "*_test.go"
     effect: allow
   - action: edit
-    resource: "test_*.py"
+    resource: "*_test.py"
     effect: allow
   - action: edit
-    resource: "*_test.py"
+    resource: "*_test.dart"
+    effect: allow
+  - action: edit
+    resource: "*_test.exs"
+    effect: allow
+  - action: edit
+    resource: "*_test.rs"
+    effect: allow
+  - action: edit
+    resource: "*Test.kt"
+    effect: allow
+  - action: edit
+    resource: "*Tests.kt"
+    effect: allow
+  - action: edit
+    resource: "*Test.java"
+    effect: allow
+  - action: edit
+    resource: "*Tests.java"
+    effect: allow
+  - action: edit
+    resource: "*Tests.swift"
+    effect: allow
+  - action: edit
+    resource: "test_*.py"
     effect: allow
   - action: edit
     resource: "conftest.py"
@@ -89,31 +121,31 @@ permissions:
     resource: "tests/*"
     effect: allow
   - action: edit
-    resource: "*tests/*"
+    resource: "*/tests/*"
     effect: allow
   - action: edit
     resource: "__tests__/*"
     effect: allow
   - action: edit
-    resource: "*__tests__/*"
+    resource: "*/__tests__/*"
     effect: allow
   - action: edit
     resource: "e2e/*"
     effect: allow
   - action: edit
-    resource: "*e2e/*"
+    resource: "*/e2e/*"
     effect: allow
   - action: edit
     resource: "src/test/*"
     effect: allow
   - action: edit
+    resource: "*/src/test/*"
+    effect: allow
+  - action: edit
     resource: "src/androidTest/*"
     effect: allow
   - action: edit
-    resource: "*Tests/*"
-    effect: allow
-  - action: edit
-    resource: "*UITests/*"
+    resource: "*/src/androidTest/*"
     effect: allow
   - action: edit
     resource: "vitest.config.*"
@@ -131,7 +163,7 @@ permissions:
     resource: "__snapshots__/*"
     effect: allow
   - action: edit
-    resource: "*__snapshots__/*"
+    resource: "*/__snapshots__/*"
     effect: allow
   - action: edit
     resource: "*.snap"
@@ -140,7 +172,7 @@ permissions:
     resource: "fixtures/*"
     effect: allow
   - action: edit
-    resource: "*fixtures/*"
+    resource: "*/fixtures/*"
     effect: allow
   - action: edit
     resource: "artifacts/qa-reports/*"
@@ -159,76 +191,13 @@ permissions:
     effect: deny
   - action: shell
     resource: "*"
-    effect: deny
-  - action: shell
-    resource: "git status*"
     effect: allow
-  - action: shell
-    resource: "git diff*"
-    effect: allow
-  - action: shell
-    resource: "git log*"
-    effect: allow
-  - action: shell
-    resource: "pnpm test*"
-    effect: allow
-  - action: shell
-    resource: "pnpm run test*"
-    effect: allow
-  - action: shell
-    resource: "vitest*"
-    effect: allow
-  - action: shell
-    resource: "jest*"
-    effect: allow
-  - action: shell
-    resource: "playwright test*"
-    effect: allow
-  - action: shell
-    resource: "pytest*"
-    effect: allow
-  - action: shell
-    resource: "cargo test*"
-    effect: allow
-  - action: shell
-    resource: "go test*"
-    effect: allow
-  - action: shell
-    resource: "./gradlew test*"
-    effect: allow
-  - action: shell
-    resource: "gradle test*"
-    effect: allow
-  - action: shell
-    resource: "xcodebuild test*"
-    effect: allow
-  - action: shell
-    resource: "*.env*"
-    effect: deny
-  - action: shell
-    resource: "*.pem*"
-    effect: deny
-  - action: shell
-    resource: "*.key*"
-    effect: deny
-  - action: shell
-    resource: "*.jks*"
-    effect: deny
-  - action: shell
-    resource: "*.keystore*"
-    effect: deny
-  - action: shell
-    resource: "*.p8*"
-    effect: deny
-  - action: shell
-    resource: "*.p12*"
-    effect: deny
-  - action: shell
-    resource: "*.pfx*"
-    effect: deny
-  - action: shell
-    resource: "*secrets/*"
-    effect: deny
+  - action: webfetch
+    resource: "*"
+    effect: ask
+  - action: websearch
+    resource: "*"
+    effect: ask
   - action: subagent
     resource: "*"
     effect: deny

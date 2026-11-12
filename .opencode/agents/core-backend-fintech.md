@@ -1,8 +1,7 @@
 ---
 description: Read-Only Backend & FinTech Architect (Role A6). Designs Hexagonal domain logic, distributed concurrency, Redis/BullMQ patterns, and Stripe/Ledgers into .orchestrator/proposals/*.
 mode: subagent
-# Recommended Model Tier: Pro (Highest Reasoning Tier for Distributed Concurrency & Financial Ledgers)
-# model: anthropic/claude-opus-4-6
+model: xiaomi-token-plan-ams/mimo-v2.6-pro
 permissions:
   - action: read
     resource: "*"
@@ -75,43 +74,7 @@ permissions:
     effect: deny
   - action: shell
     resource: "*"
-    effect: deny
-  - action: shell
-    resource: "git status*"
     effect: allow
-  - action: shell
-    resource: "git diff*"
-    effect: allow
-  - action: shell
-    resource: "git log*"
-    effect: allow
-  - action: shell
-    resource: "pnpm view*"
-    effect: allow
-  - action: shell
-    resource: "cargo check*"
-    effect: allow
-  - action: shell
-    resource: "uv pip list*"
-    effect: allow
-  - action: shell
-    resource: "rg *"
-    effect: allow
-  - action: shell
-    resource: "fd *"
-    effect: allow
-  - action: shell
-    resource: "*.env*"
-    effect: deny
-  - action: shell
-    resource: "*.pem*"
-    effect: deny
-  - action: shell
-    resource: "*.key*"
-    effect: deny
-  - action: shell
-    resource: "*secrets/*"
-    effect: deny
   - action: subagent
     resource: "*"
     effect: deny

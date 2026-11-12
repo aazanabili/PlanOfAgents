@@ -9,7 +9,7 @@ $ARGUMENTS
 
 Follow these mandatory steps:
 1. Run full pre-flight verification:
-   - Dispatch **`qa-test-assurance`** to run the complete test suite across all target platforms, producing `artifacts/qa-reports/<release-tag>/report.json`.
+   - Dispatch **`qa-test-assurance`** to run the complete test suite across all target platforms, producing `artifacts/qa-reports/<task-id>/<run-id>/report.json`.
    - Dispatch **`secops-auditor`** to perform final AppSec and dependency audit (`pnpm audit`, `cargo audit`, supply-chain cooldown verification).
 2. For platforms requiring specialized host hardware (e.g. Apple macOS/Xcode runner on a Windows/Linux dev host), verify whether local runtime is available; if not, flag `PLATFORM_REQUIRED` honestly and generate the corresponding GitHub Actions release workflow.
 3. Consult **`mcp-seo-geo-agent`** and **`devops-k8s-cloudflare-sre`** to verify App Store metadata, ASO, robots.txt, sitemaps, Docker container tags, and Cloudflare rules.

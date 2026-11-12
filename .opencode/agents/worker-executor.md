@@ -1,9 +1,7 @@
 ---
 description: The Single-Writer Production Code Executor ("The Worker"). Exclusively invoked by architect-orchestrator to apply unified, conflict-free code, schema, migration, UI, and infrastructure changes to the project after specialist consultation.
 mode: subagent
-hidden: true
-# Recommended Model Tier: Flash (Balanced Speed & High-Accuracy Code Execution Tier)
-# model: anthropic/claude-sonnet-4-6
+model: minimax/MiniMax-M3.1-Flash
 permissions:
   - action: read
     resource: "*"
@@ -141,16 +139,25 @@ permissions:
     resource: "AGENTS.md"
     effect: deny
   - action: edit
-    resource: "*.test.*"
+    resource: "*.test.ts"
+    effect: deny
+  - action: edit
+    resource: "*.test.tsx"
+    effect: deny
+  - action: edit
+    resource: "*.test.js"
+    effect: deny
+  - action: edit
+    resource: "*.test.jsx"
     effect: deny
   - action: edit
     resource: "*.spec.ts"
     effect: deny
   - action: edit
-    resource: "*.spec.js"
+    resource: "*.spec.tsx"
     effect: deny
   - action: edit
-    resource: "*.spec.tsx"
+    resource: "*.spec.js"
     effect: deny
   - action: edit
     resource: "*.spec.jsx"
@@ -159,10 +166,34 @@ permissions:
     resource: "*_test.go"
     effect: deny
   - action: edit
-    resource: "test_*.py"
+    resource: "*_test.py"
     effect: deny
   - action: edit
-    resource: "*_test.py"
+    resource: "*_test.dart"
+    effect: deny
+  - action: edit
+    resource: "*_test.exs"
+    effect: deny
+  - action: edit
+    resource: "*_test.rs"
+    effect: deny
+  - action: edit
+    resource: "*Test.kt"
+    effect: deny
+  - action: edit
+    resource: "*Tests.kt"
+    effect: deny
+  - action: edit
+    resource: "*Test.java"
+    effect: deny
+  - action: edit
+    resource: "*Tests.java"
+    effect: deny
+  - action: edit
+    resource: "*Tests.swift"
+    effect: deny
+  - action: edit
+    resource: "test_*.py"
     effect: deny
   - action: edit
     resource: "conftest.py"
@@ -171,25 +202,31 @@ permissions:
     resource: "tests/*"
     effect: deny
   - action: edit
-    resource: "*tests/*"
+    resource: "*/tests/*"
     effect: deny
   - action: edit
     resource: "__tests__/*"
     effect: deny
   - action: edit
-    resource: "*__tests__/*"
+    resource: "*/__tests__/*"
     effect: deny
   - action: edit
     resource: "e2e/*"
     effect: deny
   - action: edit
-    resource: "*e2e/*"
+    resource: "*/e2e/*"
     effect: deny
   - action: edit
     resource: "src/test/*"
     effect: deny
   - action: edit
+    resource: "*/src/test/*"
+    effect: deny
+  - action: edit
     resource: "src/androidTest/*"
+    effect: deny
+  - action: edit
+    resource: "*/src/androidTest/*"
     effect: deny
   - action: edit
     resource: "*Tests/*"
@@ -301,6 +338,33 @@ permissions:
     effect: ask
   - action: shell
     resource: "prisma migrate deploy*"
+    effect: ask
+  - action: shell
+    resource: "*secrets*"
+    effect: deny
+  - action: shell
+    resource: "*.ssh*"
+    effect: deny
+  - action: shell
+    resource: "*.aws*"
+    effect: deny
+  - action: shell
+    resource: "rm -rf /*"
+    effect: deny
+  - action: shell
+    resource: "rm -rf ~*"
+    effect: deny
+  - action: shell
+    resource: "git stash drop*"
+    effect: deny
+  - action: shell
+    resource: "git stash clear*"
+    effect: deny
+  - action: webfetch
+    resource: "*"
+    effect: ask
+  - action: websearch
+    resource: "*"
     effect: ask
   - action: subagent
     resource: "*"

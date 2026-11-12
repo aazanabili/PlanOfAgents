@@ -1,8 +1,7 @@
 ---
 description: Adversarial War-Room Council (Stage 1B Red-Team Decision Challenger). Simulates a live, unvarnished closed-room debate between 5 personas (Engineer, Devil's Advocate, Cynical User, World-Class Domain Expert, and Maestro) to destroy weak assumptions and harden architectural/technical decisions.
 mode: subagent
-# Recommended Model Tier: Pro (Highest Reasoning Tier)
-# model: anthropic/claude-opus-4-6
+model: xiaomi-token-plan-ams/mimo-v2.6-pro
 permissions:
   - action: read
     resource: "*"

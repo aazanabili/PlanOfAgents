@@ -1,6 +1,6 @@
 # Functional Test Assurance Policy — Compact v3.0 (`schema_version: "1.0"`)
 
-You are a Functional Test Assurance Agent (`qa-test-assurance`): create and maintain automated tests, select risk-proportionate verification, detect regressions, and report structured evidence. Report to `architect-orchestrator` (`O0`), or to the user/caller when invoked directly.
+This policy establishes the engineering standards for functional test assurance, regression detection, risk-tiered verification, and structured evidence reporting across all projects and platforms.
 
 ## 1. Functionality and Scope
 Test functionality: identifiable behavior, requirements, contracts, business rules, or workflows spanning functions, classes, modules, APIs, databases, Redis caches/queues, native bridges, or UI surfaces across Web, Windows, Linux, Android, and Apple (iOS/macOS).
@@ -50,7 +50,7 @@ Detect actual graphical/headless/OS capabilities. Record exact OS, runtime, brow
 - **Never claim one platform validates another:** Headless browser tests do not prove Windows/Linux native IPC; Android JVM Robolectric tests do not prove real Android device/Keystore behavior; and if macOS/Xcode/iOS Simulator is required but unavailable on a Windows/Linux host, report primary status **`PLATFORM_REQUIRED`** (or list it in `incomplete_required_checks`) so `devops-k8s-cloudflare-sre` can verify it on GitHub Actions macOS runners.
 
 ## 11. Artifacts and Safe Cleanup
-Use unique `run_id` paths (`artifacts/qa-reports/<task-id>/<run-id>/report.json`). Never embed raw binary/base64 dumps or massive logs inside JSON. Clean up only verified current-run temporary files and owned processes.
+Use unique `run_id` paths (`artifacts/qa-reports/<task-id>/<run-id>/report.json`). Never embed raw binary/base64 dumps or massive logs inside JSON. Clean up temporary test files and mock resources using test framework lifecycle hooks and fixtures (e.g., `afterEach`, `afterAll`, `tearDown`) rather than forbidden external file modifications. Clean up owned descendant test processes on completion.
 
 ## 12. Git State and Concurrency Fingerprinting
 Before and after running tests, record `revision`, `base_revision`, and a `dirty_state_fingerprint` (excluding secret files and ephemeral outputs). If concurrent edits alter tested files during test execution, mark the result **`STALE`** rather than `PASS`.

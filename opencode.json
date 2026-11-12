@@ -1,6 +1,58 @@
 {
   "$schema": "https://opencode.ai/config.json",
   "default_agent": "architect-orchestrator",
+  "instructions": [
+    ".opencode/rules/01-clean-code-policy.md",
+    ".opencode/rules/02-cross-platform-security-policy.md"
+  ],
+  "policies": [
+    { "action": "tool.use", "resource": "shell:rm -rf /*", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:rm -rf ~*", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:git push*--force*", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:git push* -f*", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:git stash drop*", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:git stash clear*", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:git reset --hard*", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:git checkout -- *", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:git clean*", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:git restore*", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:git checkout -f*", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:git checkout *--force*", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:git switch --discard-changes*", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:git switch *-f*", "effect": "deny" },
+    { "action": "tool.use", "resource": "read:*.env*", "effect": "deny" },
+    { "action": "tool.use", "resource": "read:*.env.example*", "effect": "allow" },
+    { "action": "tool.use", "resource": "read:*.env.template*", "effect": "allow" },
+    { "action": "tool.use", "resource": "read:*.pem*", "effect": "deny" },
+    { "action": "tool.use", "resource": "read:*.key*", "effect": "deny" },
+    { "action": "tool.use", "resource": "read:*.jks*", "effect": "deny" },
+    { "action": "tool.use", "resource": "read:*.keystore*", "effect": "deny" },
+    { "action": "tool.use", "resource": "read:*.p8*", "effect": "deny" },
+    { "action": "tool.use", "resource": "read:*.p12*", "effect": "deny" },
+    { "action": "tool.use", "resource": "read:*.pfx*", "effect": "deny" },
+    { "action": "tool.use", "resource": "read:*.mobileprovision*", "effect": "deny" },
+    { "action": "tool.use", "resource": "read:*id_rsa*", "effect": "deny" },
+    { "action": "tool.use", "resource": "read:*id_ed25519*", "effect": "deny" },
+    { "action": "tool.use", "resource": "read:*.npmrc*", "effect": "deny" },
+    { "action": "tool.use", "resource": "read:*secrets/*", "effect": "deny" },
+    { "action": "tool.use", "resource": "read:*.ssh/*", "effect": "deny" },
+    { "action": "tool.use", "resource": "read:*.aws/*", "effect": "deny" },
+    { "action": "tool.use", "resource": "edit:*.env*", "effect": "deny" },
+    { "action": "tool.use", "resource": "edit:*.env.example*", "effect": "allow" },
+    { "action": "tool.use", "resource": "edit:*.env.template*", "effect": "allow" },
+    { "action": "tool.use", "resource": "edit:*.pem*", "effect": "deny" },
+    { "action": "tool.use", "resource": "edit:*.key*", "effect": "deny" },
+    { "action": "tool.use", "resource": "edit:*.jks*", "effect": "deny" },
+    { "action": "tool.use", "resource": "edit:*.keystore*", "effect": "deny" },
+    { "action": "tool.use", "resource": "edit:*.p8*", "effect": "deny" },
+    { "action": "tool.use", "resource": "edit:*.p12*", "effect": "deny" },
+    { "action": "tool.use", "resource": "edit:*.pfx*", "effect": "deny" },
+    { "action": "tool.use", "resource": "edit:*.mobileprovision*", "effect": "deny" },
+    { "action": "tool.use", "resource": "edit:*secrets/*", "effect": "deny" },
+    { "action": "tool.use", "resource": "edit:.opencode/*", "effect": "deny" },
+    { "action": "tool.use", "resource": "edit:opencode.json", "effect": "deny" },
+    { "action": "tool.use", "resource": "edit:AGENTS.md", "effect": "deny" }
+  ],
   "agents": {
     "build": {
       "mode": "primary",
@@ -16,11 +68,19 @@
     },
     "general": {
       "mode": "subagent",
-      "description": "Default OpenCode general-purpose subagent for multi-step background research (@general)."
+      "description": "Default OpenCode general-purpose subagent for multi-step background research (@general).",
+      "permissions": [
+        { "action": "edit", "resource": "*", "effect": "deny" },
+        { "action": "shell", "resource": "*", "effect": "deny" }
+      ]
     },
     "explore": {
       "mode": "subagent",
-      "description": "Default OpenCode fast, read-only codebase exploration and search subagent (@explore)."
+      "description": "Default OpenCode fast, read-only codebase exploration and search subagent (@explore).",
+      "permissions": [
+        { "action": "edit", "resource": "*", "effect": "deny" },
+        { "action": "shell", "resource": "*", "effect": "deny" }
+      ]
     }
   },
   "permissions": [
@@ -58,20 +118,6 @@
     { "action": "edit", "resource": "opencode.json", "effect": "deny" },
     { "action": "edit", "resource": "AGENTS.md", "effect": "deny" },
 
-    { "action": "shell", "resource": "*.env*", "effect": "deny" },
-    { "action": "shell", "resource": "*.pem*", "effect": "deny" },
-    { "action": "shell", "resource": "*.key*", "effect": "deny" },
-    { "action": "shell", "resource": "*.jks*", "effect": "deny" },
-    { "action": "shell", "resource": "*.keystore*", "effect": "deny" },
-    { "action": "shell", "resource": "*.p8*", "effect": "deny" },
-    { "action": "shell", "resource": "*.p12*", "effect": "deny" },
-    { "action": "shell", "resource": "*.pfx*", "effect": "deny" },
-    { "action": "shell", "resource": "*id_rsa*", "effect": "deny" },
-    { "action": "shell", "resource": "*id_ed25519*", "effect": "deny" },
-    { "action": "shell", "resource": "*.npmrc*", "effect": "deny" },
-    { "action": "shell", "resource": "*secrets/*", "effect": "deny" },
-    { "action": "shell", "resource": "*.ssh/*", "effect": "deny" },
-    { "action": "shell", "resource": "*.aws/*", "effect": "deny" },
     { "action": "shell", "resource": "git reset --hard*", "effect": "deny" },
     { "action": "shell", "resource": "git checkout -- *", "effect": "deny" },
     { "action": "shell", "resource": "git clean*", "effect": "deny" },
