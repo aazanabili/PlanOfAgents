@@ -259,47 +259,11 @@ permissions:
     resource: "fixtures/*"
     effect: deny
   - action: edit
-    resource: "*fixtures/*"
+    resource: "*/fixtures/*"
     effect: deny
   - action: shell
     resource: "*"
     effect: allow
-  - action: shell
-    resource: "*.env*"
-    effect: deny
-  - action: shell
-    resource: "*.pem*"
-    effect: deny
-  - action: shell
-    resource: "*.key*"
-    effect: deny
-  - action: shell
-    resource: "*.jks*"
-    effect: deny
-  - action: shell
-    resource: "*.keystore*"
-    effect: deny
-  - action: shell
-    resource: "*.p8*"
-    effect: deny
-  - action: shell
-    resource: "*.p12*"
-    effect: deny
-  - action: shell
-    resource: "*.pfx*"
-    effect: deny
-  - action: shell
-    resource: "*id_rsa*"
-    effect: deny
-  - action: shell
-    resource: "*id_ed25519*"
-    effect: deny
-  - action: shell
-    resource: "*.npmrc*"
-    effect: deny
-  - action: shell
-    resource: "*secrets/*"
-    effect: deny
   - action: shell
     resource: "git reset --hard*"
     effect: deny
@@ -339,15 +303,6 @@ permissions:
   - action: shell
     resource: "prisma migrate deploy*"
     effect: ask
-  - action: shell
-    resource: "*secrets*"
-    effect: deny
-  - action: shell
-    resource: "*.ssh*"
-    effect: deny
-  - action: shell
-    resource: "*.aws*"
-    effect: deny
   - action: shell
     resource: "rm -rf /*"
     effect: deny

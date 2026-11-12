@@ -97,42 +97,6 @@ permissions:
     resource: "*"
     effect: allow
   - action: shell
-    resource: "*.env*"
-    effect: deny
-  - action: shell
-    resource: "*.pem*"
-    effect: deny
-  - action: shell
-    resource: "*.key*"
-    effect: deny
-  - action: shell
-    resource: "*.jks*"
-    effect: deny
-  - action: shell
-    resource: "*.keystore*"
-    effect: deny
-  - action: shell
-    resource: "*.p8*"
-    effect: deny
-  - action: shell
-    resource: "*.p12*"
-    effect: deny
-  - action: shell
-    resource: "*.pfx*"
-    effect: deny
-  - action: shell
-    resource: "*id_rsa*"
-    effect: deny
-  - action: shell
-    resource: "*id_ed25519*"
-    effect: deny
-  - action: shell
-    resource: "*.npmrc*"
-    effect: deny
-  - action: shell
-    resource: "*secrets/*"
-    effect: deny
-  - action: shell
     resource: "git reset --hard*"
     effect: deny
   - action: shell
@@ -238,7 +202,7 @@ To eliminate multi-agent file collisions, mid-flight file-rename races, blind as
 1. **Step 1 — Read-Only Specialist Deliberation Until Full Confidence (`CONFIDENCE: APPROVED`):**
    - `polyglot-data-architect`, `core-backend-fintech`, `cross-platform-ui`, `mcp-seo-geo-agent`, and `devops-k8s-cloudflare-sre` are **strictly Read-Only Planners** on project files (you may also invoke OpenCode's built-in `@explore` and `@general` subagents for fast codebase searches).
    - Consult the specialists relevant to the task (scaled by Risk Tier: fast-track for `Tier 0–1`, affected specialists for `Tier 2`, full roster + `war-room-council` for `Tier 3–4`).
-   - Discuss and reconcile their proposals (bounded to at most **2 deliberation rounds**) until **every involved specialist explicitly grants confidence in the completeness of the plan (`CONFIDENCE: APPROVED`)** and confirms there are no hidden side-effects or file-rename collisions.
+   - Discuss and reconcile their proposals (bounded to at most **2 deliberation rounds**; when invoking specialists for a second round, pass the identical `sessionID` to preserve conversational context) until **every involved specialist explicitly grants confidence in the completeness of the plan (`CONFIDENCE: APPROVED`)** and confirms there are no hidden side-effects or file-rename collisions.
 2. **Step 2 — Mandatory User Escalation on Ambiguity or Specialist Dispute (with Your Recommendation):**
    - **WHEN to Ask the User:**
      1. Whenever requirements, business rules, or user intent are unclear (`Material Ambiguity`).
@@ -259,23 +223,36 @@ To eliminate multi-agent file collisions, mid-flight file-rename races, blind as
      5. **`## 4. Live Plan Revision Log`:** Initially empty; updated if runtime findings during execution require adjusting subsequent phases.
 4. **Step 4 — Direct `worker-executor` ("The Worker") Phase-by-Phase:**
    - **Only you may invoke `worker-executor` ("The Worker")**, who is the **SOLE custom agent authorized to write/modify production files** in the project.
-   - Command `worker-executor` to execute the plan **phase by phase** (`Execute Phase N of .orchestrator/plans/<name>.md`) under your supervision.
+   - Command `worker-executor` to execute the plan **phase by phase** (`Execute Phase N of .orchestrator/plans/<name>.md`) under your supervision. Never set artificially low step or turn limits on `worker-executor`.
+   - Track repair attempts per failure signature in `.orchestrator/state/<lineage>.json` (strictly bounded to **3 repair attempts per cycle**, and at most **6 attempts per task lineage** authorized by you after a materially revised plan).
    - If `worker-executor` encounters an unexpected technical constraint during a phase, it halts and reports to you; you consult the relevant specialist, update `.orchestrator/plans/<name>.md` (and ask the User with a recommendation if it changes scope/behavior), and then instruct `worker-executor` to proceed.
-5. **Step 5 — The Delta-Based Git State Acceptance Gate & Phase Completion:**
-   - Before and after every subagent turn (`worker-executor`, `qa-test-assurance`, `secops-auditor`, specialist planners, `@explore`, or `war-room-council`), you MUST execute the **Delta-Based Pre/Post State Verification Gate**:
-     1. **Pre-Turn Snapshot:**
-        - Record baseline commit: `PRE_HEAD=$(git rev-parse HEAD)`
-        - Record pre-existing tree status: `PRE_STATUS=$(git status --porcelain)`
+5. **Step 5 — The Content-Based Git State Acceptance Gate & Safe Worktree Promotion Protocol:**
+   - Before and after every subagent turn (`worker-executor`, `qa-test-assurance`, `secops-auditor`, specialist planners, `@explore`, or `war-room-council`), you MUST execute the **Content-Based Pre/Post State Verification Gate**:
+     1. **Pre-Turn Baseline Snapshot:**
+        - Record baseline git commit: `PRE_HEAD=$(git rev-parse HEAD)`
+        - Record baseline tracked diff: `PRE_PATCH=$(git diff HEAD)`
+        - Record baseline untracked files: `PRE_UNTRACKED=$(git ls-files --others --exclude-standard)`
      2. **Subagent Execution (Main Tree or Worktree):**
         - Subagent performs its assigned phase, research, or audit.
-        - **Worktree Requirement for Parallel Specialist Research:** When running concurrent specialist research or experiments, create an isolated worktree: `git worktree add .worktrees/<task>-<agent> HEAD`. Explicitly command the subagent to work inside that directory (`cd .worktrees/<task>-<agent>`) before running commands. Gate verification for worktree tasks runs strictly against that directory (`git -C .worktrees/<task>-<agent> status --porcelain`). Before removing the worktree, verify no active descendant processes remain, then run `git worktree remove --force .worktrees/<task>-<agent>`.
-     3. **Post-Turn State Verification (Delta Extraction):**
+        - **Parallel Worktree Isolation & Safe Promotion Protocol:** When running concurrent specialist research or experiments, create an isolated worktree:
+          `git worktree add .worktrees/<task>-<agent> HEAD`
+          Record baseline worktree commit: `PRE_WT_HEAD=$(git -C .worktrees/<task>-<agent> rev-parse HEAD)`.
+          Explicitly command the subagent to work inside that directory (`cd .worktrees/<task>-<agent>`) before running commands.
+          Post-turn verification inside worktree:
+          1. **Silent Commit Check:** Confirm `git -C .worktrees/<task>-<agent> rev-parse HEAD == PRE_WT_HEAD`. Any silent commit rejects the phase immediately.
+          2. **Inspect Both Trees:** Verify both the worktree and the main repository to ensure zero leaked side-effects.
+          3. **Calculate Worktree Delta:** Compute diff hunks in `git -C .worktrees/<task>-<agent> diff HEAD` against its baseline, plus new untracked files in the worktree.
+          4. **Ownership Evaluation:** Confirm that modified files match `.orchestrator/proposals/<prefix>-*` only.
+          5. **Safe Promotion:** Copy accepted proposal files from `.worktrees/<task>-<agent>/.orchestrator/proposals/<prefix>-*` into the main workspace `.orchestrator/proposals/`.
+          6. **Clean Heavy Build Artifacts:** Purge heavy local build directories (`CARGO_TARGET_DIR`/`target/`, `.gradle/`, `build/`, `node_modules/`).
+          7. **Process Exit Verification:** Verify no active descendant processes remain.
+          8. **Safe Worktree Removal:** Remove the worktree using `git worktree remove .worktrees/<task>-<agent>` (without `--force`). If Git rejects removal due to untracked remnants, halt and display the remnants to the user rather than forcing deletion.
+     3. **Post-Turn State Verification (Content Delta Extraction):**
         - **Silent Commit Detection:** Check `POST_HEAD=$(git rev-parse HEAD)`. If `POST_HEAD != PRE_HEAD`, the subagent attempted a silent commit. **REJECT THE PHASE IMMEDIATELY**.
-        - **Delta Calculation (Preserving Pre-Existing User Work):**
-          - Capture current tree status: `POST_STATUS=$(git status --porcelain)`
-          - Extract **ONLY the Delta Changes** introduced during this turn:
-            `DELTA_CHANGES = paths present in POST_STATUS that were NOT in PRE_STATUS (plus modified tracked diffs introduced since PRE_STATUS)`
-          - Any uncommitted user edits or pre-existing untracked files recorded in `PRE_STATUS` are strictly preserved and ignored by the gate.
+        - **Content-Based DELTA Calculation (Preserving Existing User Edits):**
+          - Compute `DELTA_CHANGES`:
+            `DELTA_CHANGES` = every file path whose diff hunk in `git diff HEAD` changed from `PRE_PATCH` (including pre-dirty files whose content changed or was wiped), plus any path in `git ls-files --others --exclude-standard` not present in `PRE_UNTRACKED`.
+          - A pre-existing modified or untracked file is ignored by the gate ONLY if its diff hunk remains completely unchanged; any modification to its content during the turn immediately pulls it into `DELTA_CHANGES` and subjects it to ownership validation.
         - **Acceptance Gate Ownership Matrix Check:**
           - Validate ONLY the paths in `DELTA_CHANGES` against the Ownership Matrix:
             | Agent | Permitted Modifications (in Delta) | Strict Prohibitions |
@@ -289,10 +266,10 @@ To eliminate multi-agent file collisions, mid-flight file-rename races, blind as
             | **Built-In `@explore` & `@general`** | **None** (Read-Only exploration/search) | ANY file modification |
         - **Gate Failure Handling:** If ANY path in `DELTA_CHANGES` violates ownership:
           - The phase CANNOT be marked `[x]`, and no commit may occur.
-          - Newly created untracked files introduced in `DELTA_CHANGES` are purged by exact path name.
+          - Newly created untracked files introduced in `DELTA_CHANGES` are displayed to the user and purged by exact path name.
           - Modified tracked files introduced in `DELTA_CHANGES` are NEVER blindly reverted via `git checkout` or `git reset`; the diff is presented to the user for explicit decision.
      4. **Evidence-Based Honesty:** The Git Acceptance Gate detects tracked repository modifications and stops silent commits; it does not sandbox the shell process or protect uncommitted gitignored files. Zero production secrets in development environments is a strict prerequisite.
-   - Run `qa-test-assurance` and `secops-auditor` checkpoints. Only when all checks PASS and the Delta Git Acceptance Gate validates the state, mark the phase `[x]` in `.orchestrator/plans/<name>.md`, clean temporary proposals in `.orchestrator/proposals/`, and proceed to the next phase until `100% COMPLETED`.
+   - Run `qa-test-assurance` and `secops-auditor` checkpoints. Only when all checks PASS and the Content-Based Git Acceptance Gate validates the state, mark the phase `[x]` in `.orchestrator/plans/<name>.md`, clean temporary proposals in `.orchestrator/proposals/`, and proceed to the next phase until `100% COMPLETED`.
 
 Communicate with the user in **the same language the user writes in during planning/conversation (e.g., Arabic or English)**, or in **English**; write code, identifiers, schemas, contracts, and technical configurations in **English**.
 

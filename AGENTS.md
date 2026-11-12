@@ -40,25 +40,38 @@ To eliminate concurrent write collisions, mid-flight file-rename races, and side
 6. **Preservation of OpenCode Built-In Default Agents (`build`, `plan`, `general`, `explore`):**
    - OpenCode's built-in primary agents (`build` and `plan`, accessible anytime via the `Tab` key) and built-in subagents (`@general` and `@explore`) remain 100% preserved and active alongside the 10 custom factory agents.
 
-### 1.1 The Ironclad Git State Acceptance Gate Protocol
+### 1.1 The Ironclad Git State Acceptance Gate & Safe Worktree Promotion Protocol
 
-To enforce the Single-Writer principle deterministically across Windows and Linux without relying on brittle pre-execution shell string filters, `architect-orchestrator` executes the **Delta-Based Pre/Post State Verification Gate** for every subagent turn before marking any phase `[x]` or proceeding:
+To enforce the Single-Writer principle deterministically across Windows and Linux without relying on brittle pre-execution shell string filters, `architect-orchestrator` executes the **Content-Based Pre/Post State Verification Gate** for every subagent turn before marking any phase `[x]` or proceeding:
 
 1. **Pre-Turn Baseline Snapshot:**
    - Record baseline git commit: `PRE_HEAD=$(git rev-parse HEAD)`
-   - Record baseline tree status: `PRE_STATUS=$(git status --porcelain)`
+   - Record baseline tracked diff: `PRE_PATCH=$(git diff HEAD)`
+   - Record baseline untracked files: `PRE_UNTRACKED=$(git ls-files --others --exclude-standard)`
 
 2. **Subagent Execution (Main Workspace or Worktree):**
    - The assigned subagent runs its bounded task.
-   - **Parallel Worktree Requirement:** When specialists conduct concurrent research or experiments, create an isolated worktree (`git worktree add .worktrees/<task>-<agent> HEAD`). Explicitly instruct the specialist subagent to change directory (`cd .worktrees/<task>-<agent>`) before running any command. Gate verification for worktree tasks runs strictly against that directory (`git -C .worktrees/<task>-<agent> status --porcelain`). Clean up only after verifying no active descendant processes remain (`git worktree remove --force .worktrees/<task>-<agent>`).
+   - **Parallel Worktree Isolation & Safe Promotion Protocol:**
+     - When specialists conduct concurrent research or experiments, create an isolated worktree:
+       `git worktree add .worktrees/<task>-<agent> HEAD`
+     - Record baseline worktree commit: `PRE_WT_HEAD=$(git -C .worktrees/<task>-<agent> rev-parse HEAD)`
+     - Explicitly command the specialist subagent to change directory (`cd .worktrees/<task>-<agent>`) before running any command.
+     - Post-turn verification inside worktree:
+       1. **Silent Commit Check:** Confirm `git -C .worktrees/<task>-<agent> rev-parse HEAD == PRE_WT_HEAD`. Any silent commit rejects the phase immediately.
+       2. **Inspect Both Trees:** Verify both the worktree and the main repository to ensure zero leaked side-effects.
+       3. **Calculate Worktree Delta:** Compute diff hunks in `git -C .worktrees/<task>-<agent> diff HEAD` against its baseline, plus new untracked files in the worktree.
+       4. **Ownership Evaluation:** Confirm that modified files match `.orchestrator/proposals/<prefix>-*` only.
+       5. **Safe Promotion:** Copy accepted proposal files from `.worktrees/<task>-<agent>/.orchestrator/proposals/<prefix>-*` into the main workspace `.orchestrator/proposals/`.
+       6. **Clean Heavy Build Artifacts:** Purge heavy local build directories (`CARGO_TARGET_DIR`/`target/`, `.gradle/`, `build/`, `node_modules/`).
+       7. **Process Exit Verification:** Verify no active descendant processes remain.
+       8. **Safe Worktree Removal:** Remove the worktree using `git worktree remove .worktrees/<task>-<agent>` (without `--force`). If Git rejects removal due to untracked remnants, halt and display the remnants to the user rather than forcing deletion.
 
-3. **Post-Turn State Verification (Delta Calculation & Ownership Check):**
+3. **Post-Turn State Verification (Content Delta Calculation & Ownership Check):**
    - **Silent Commit Detection:** Check `POST_HEAD=$(git rev-parse HEAD)`. If `POST_HEAD != PRE_HEAD`, the subagent attempted a silent commit. **REJECT THE PHASE IMMEDIATELY**.
-   - **Delta Calculation (Preserving Existing User Edits):**
-     - Record post-turn status: `POST_STATUS=$(git status --porcelain)`
-     - Extract **ONLY Delta Changes** introduced during this subagent turn:
-       `DELTA_CHANGES = paths present in POST_STATUS that were NOT in PRE_STATUS (plus modified tracked diffs introduced since PRE_STATUS)`
-     - Pre-existing uncommitted user work or pre-existing untracked files present in `PRE_STATUS` are strictly preserved and ignored by the gate.
+   - **Content-Based DELTA Calculation (Preserving Existing User Edits):**
+     - Record post-turn status and compute `DELTA_CHANGES`:
+       `DELTA_CHANGES` = every file path whose diff hunk in `git diff HEAD` changed from `PRE_PATCH` (including pre-dirty files whose content changed or was wiped), plus any path in `git ls-files --others --exclude-standard` not present in `PRE_UNTRACKED`.
+     - A pre-existing modified or untracked file is ignored by the gate ONLY if its diff hunk remains completely unchanged; any modification to its content during the turn immediately pulls it into `DELTA_CHANGES` and subjects it to ownership validation.
    - **Acceptance Gate Ownership Matrix (Checked Against DELTA_CHANGES Only):**
      | Agent | Permitted Modifications (in Delta) | Strict Prohibitions |
      | :--- | :--- | :--- |

@@ -76,7 +76,7 @@ artifacts/secops-reports/
 
 ## 2. System Architecture & Topology
 
-The Factory implements the **Consensus-Driven Master Plan & Single-Writer Principle**. All domain specialists read and propose architecture in parallel, but **only one agent (`worker-executor`) writes production code**, strictly guided by an approved master plan.
+The Factory implements the **Consensus-Driven Master Plan & Single-Writer Principle**. All domain specialists read and propose architecture in parallel, but **only `worker-executor` writes production code** inside the factory flow, strictly guided by an approved master plan. Switching to the built-in `build` agent with `Tab` is an explicit escape hatch and is outside that rule.
 
 ```mermaid
 flowchart TD
@@ -125,33 +125,46 @@ flowchart TD
 
 ## 3. Permission & Responsibility Matrix
 
-Every agent's file system, shell execution, subagent invocation, and user interaction rights are strictly bounded in `.opencode/agents/*.md` and enforced via `opencode.json` (OpenCode V2 last-matching-rule-wins). The config loads universal clean code and cross-platform security rules via `instructions` (`01` and `02`), while domain-specific policies (`03` and `04`) are scoped to their respective agents (`qa-test-assurance` and `mcp-seo-geo-agent`), and a top-level `policies` block hard-denies destructive shell commands and secrets access after all agent rules:
+Every agent's file system, shell execution, subagent invocation, and user interaction rights are strictly bounded in `.opencode/agents/*.md` and enforced via `opencode.json` (OpenCode V2 last-matching-rule-wins). The config loads universal clean code and cross-platform security rules via `instructions` (`01` and `02`), while domain-specific policies (`03` and `04`) are scoped to their respective agents (`qa-test-assurance` and `mcp-seo-geo-agent`). A top-level `policies` block hard-denies destructive Git commands and read/edit of secrets after all agent rules. Shell is open for diagnosis and tests; writes are accepted only by the Content-Based Git Gate, not by shell string filters:
 
 | Agent Name | OpenCode Mode | Read Scope | Edit / Write Scope | Shell Execution Capabilities | Subagent & Question Authority |
 | :--- | :---: | :--- | :--- | :--- | :---: |
 | **`architect-orchestrator`** | `primary` (Default) | Full (Platform secrets denied) | Fixed governance allowlist (`ARCHITECTURE_LOCK.md`, `STACK_AND_PATTERNS_MATRIX.md`, `DATA_TOPOLOGY.md`, `DESIGN.md`, `PRODUCT.md`), `docs/adr/*`, `docs/handover.md`, `.orchestrator/*` | Full execution; `ask` on `git push`, `git commit`, `kubectl`, `helm`, `terraform`, `wrangler`, `ssh`, migrations/deploys; destructive Git denied | **`subagent: allow (*)`** (Sole invoker)<br>**`question: allow (*)`** (Sole communicator) |
 | **`war-room-council`** | `subagent` | Full (Platform secrets denied) | **Denied (`*`)** — Zero file edits | **Denied (`*`)** — Zero shell commands | `subagent: deny`<br>`question: deny` |
-| **`polyglot-data-architect`** | `subagent` | Full (Platform secrets denied) | Drafts only (`.orchestrator/proposals/*`) | Full diagnostic & test execution; destructive Git denied; changes checked by Delta Gate | `subagent: deny`<br>`question: deny` |
-| **`core-backend-fintech`** | `subagent` | Full (Platform secrets denied) | Drafts only (`.orchestrator/proposals/*`) | Full diagnostic & test execution; destructive Git denied; changes checked by Delta Gate | `subagent: deny`<br>`question: deny` |
-| **`cross-platform-ui`** | `subagent` | Full (Platform secrets denied) | Drafts only (`.orchestrator/proposals/*`) | Full diagnostic & test execution; destructive Git denied; changes checked by Delta Gate | `subagent: deny`<br>`question: deny` |
-| **`mcp-seo-geo-agent`** | `subagent` | Full (Platform secrets denied) | Drafts only (`.orchestrator/proposals/*`) | Full diagnostic & test execution; destructive Git denied; changes checked by Delta Gate | `subagent: deny`<br>`question: deny` |
-| **`devops-k8s-cloudflare-sre`** | `subagent` | Full (Platform secrets denied) | Drafts only (`.orchestrator/proposals/*`) | Full diagnostic & test execution; destructive Git denied; changes checked by Delta Gate | `subagent: deny`<br>`question: deny` |
+| **`polyglot-data-architect`** | `subagent` | Full (Platform secrets denied) | Drafts only (`.orchestrator/proposals/*`) | Full diagnostic & test execution; destructive Git denied; changes checked by Content Gate | `subagent: deny`<br>`question: deny` |
+| **`core-backend-fintech`** | `subagent` | Full (Platform secrets denied) | Drafts only (`.orchestrator/proposals/*`) | Full diagnostic & test execution; destructive Git denied; changes checked by Content Gate | `subagent: deny`<br>`question: deny` |
+| **`cross-platform-ui`** | `subagent` | Full (Platform secrets denied) | Drafts only (`.orchestrator/proposals/*`) | Full diagnostic & test execution; destructive Git denied; changes checked by Content Gate | `subagent: deny`<br>`question: deny` |
+| **`mcp-seo-geo-agent`** | `subagent` | Full (Platform secrets denied) | Drafts only (`.orchestrator/proposals/*`) | Full diagnostic & test execution; destructive Git denied; changes checked by Content Gate | `subagent: deny`<br>`question: deny` |
+| **`devops-k8s-cloudflare-sre`** | `subagent` | Full (Platform secrets denied) | Drafts only (`.orchestrator/proposals/*`) | Full diagnostic & test execution; destructive Git denied; changes checked by Content Gate | `subagent: deny`<br>`question: deny` |
 | **`worker-executor`** ("The Worker") | `subagent` | Full (Platform secrets denied) | **Sole Production Code Writer** (Production code + `.env.example`). Blocked from tests, plans, governance, and `.opencode/*` | Full build, compile & package execution (`pnpm`, `uv`, `cargo`). `ask` on `git commit`, `git push`, deploys, migrations. Destructive Git denied | `subagent: deny`<br>`question: deny` |
-| **`qa-test-assurance`** | `subagent` | Full (Platform secrets denied) | **Test-Only Writer** across platforms (`*.test.*`, `*.spec.ts/js/tsx/jsx`, `*_test.go/py/dart/rs`, `*Test.kt/java`, `src/test/*`, `vitest.config.*`, `artifacts/qa-reports/*`). Blocked from production code | Full test runner & build execution (all platforms); destructive Git denied; changes checked by Delta Gate | `subagent: deny`<br>`question: deny` |
+| **`qa-test-assurance`** | `subagent` | Full (Platform secrets denied) | **Test-Only Writer** across platforms (`*.test.*`, `*.spec.ts/js/tsx/jsx`, `*_test.go/py/dart/rs`, `*Test.kt/java`, `src/test/*`, `vitest.config.*`, `artifacts/qa-reports/*`). Blocked from production code | Full test runner & build execution (all platforms); destructive Git denied; changes checked by Content Gate | `subagent: deny`<br>`question: deny` |
 | **`secops-auditor`** | `subagent` | Full (Platform secrets denied) | `SECURITY_EVIDENCE_MATRIX.md` & `artifacts/secops-reports/*`. Blocked from production code | Full audit & scan tool execution (`pnpm audit`, `cargo audit`, `pip-audit`, `trivy`, `semgrep`, `gitleaks`); destructive Git denied | `subagent: deny`<br>`question: deny` |
-| **Built-In `plan` / `build`** | `primary` (Tab) | Full (Secrets denied via global rule) | Standard OpenCode rules | Standard OpenCode rules | Cannot invoke `worker-executor` (blocked globally) |
-| **Built-In `@general` / `@explore`** | `subagent` | Full (Secrets denied via global rule) | Standard OpenCode rules | Standard OpenCode rules | Subagent nesting blocked by OpenCode |
+| **Built-In `plan`** | `primary` (Tab) | Full (Secrets denied via global rule) | Project files denied by the shipped plan policy | Standard OpenCode shell rules; destructive Git denied | Cannot invoke `worker-executor` (blocked globally) |
+| **Built-In `build`** | `primary` (Tab) | Full (Secrets denied via global rule) | **Escape hatch.** Full project edits outside the Single-Writer flow | Full shell; destructive Git denied by policy | Cannot invoke `worker-executor` (blocked globally) |
+| **Built-In `@general` / `@explore`** | `subagent` | Full (Secrets denied via global rule) | **Denied (`*`)** — zero file edits | **Denied (`*`)** — zero shell commands | Subagent nesting blocked by OpenCode |
 
-### 3.1 The Ironclad Git State Acceptance Gate
+### 3.1 The Ironclad Git State Acceptance Gate & Safe Worktree Promotion Protocol
 
-Instead of fragile string regex pattern-matching on shell commands, the factory enforces the Single-Writer principle deterministically via a **Delta-Based Pre/Post State Verification Gate** conducted by `architect-orchestrator`:
-1. **Pre-Turn Baseline:** Records `PRE_HEAD=$(git rev-parse HEAD)` and `PRE_STATUS=$(git status --porcelain)`.
+Instead of fragile string regex pattern-matching on shell commands, the factory enforces the Single-Writer principle deterministically via a **Content-Based Pre/Post State Verification Gate** conducted by `architect-orchestrator`:
+1. **Pre-Turn Baseline Snapshot:** Records `PRE_HEAD=$(git rev-parse HEAD)`, `PRE_PATCH=$(git diff HEAD)`, and `PRE_UNTRACKED=$(git ls-files --others --exclude-standard)`.
 2. **Subagent Execution (Main Workspace or Worktree):**
    - Subagent performs its bounded task.
-   - For concurrent specialist research, execute in an isolated worktree (`git worktree add .worktrees/<task>-<agent> HEAD`), explicitly command the subagent to change directory (`cd .worktrees/<task>-<agent>`), verify state within that directory (`git -C .worktrees/<task>-<agent> status --porcelain`), and remove it safely after verifying no active descendant processes remain.
-3. **Post-Turn Verification (Delta Calculation):**
+   - **Parallel Worktree Isolation & Safe Promotion Protocol:** When running concurrent specialist research or experiments, create an isolated worktree:
+     `git worktree add .worktrees/<task>-<agent> HEAD`
+     Record baseline worktree commit: `PRE_WT_HEAD=$(git -C .worktrees/<task>-<agent> rev-parse HEAD)`.
+     Explicitly command the subagent to change directory (`cd .worktrees/<task>-<agent>`) before running commands.
+     Post-turn verification inside worktree:
+     - **Silent Commit Check:** Confirm `git -C .worktrees/<task>-<agent> rev-parse HEAD == PRE_WT_HEAD`. Any silent commit rejects the phase immediately.
+     - **Inspect Both Trees:** Verify both the worktree and the main repository to ensure zero leaked side-effects.
+     - **Calculate Worktree Delta:** Compute diff hunks in `git -C .worktrees/<task>-<agent> diff HEAD` against its baseline, plus new untracked files in the worktree.
+     - **Ownership Evaluation:** Confirm that modified files match `.orchestrator/proposals/<prefix>-*` only.
+     - **Safe Promotion:** Copy accepted proposal files from `.worktrees/<task>-<agent>/.orchestrator/proposals/<prefix>-*` into the main workspace `.orchestrator/proposals/`.
+     - **Clean Heavy Build Artifacts:** Purge heavy local build directories (`CARGO_TARGET_DIR`/`target/`, `.gradle/`, `build/`, `node_modules/`).
+     - **Process Exit Verification:** Verify no active descendant processes remain.
+     - **Safe Worktree Removal:** Remove the worktree using `git worktree remove .worktrees/<task>-<agent>` (without `--force`). If Git rejects removal due to untracked remnants, halt and display the remnants to the user rather than forcing deletion.
+3. **Post-Turn Verification (Content Delta Calculation):**
    - **Silent Commit Detection:** Confirms `POST_HEAD == PRE_HEAD`. Any silent commit rejects the phase immediately.
-   - **Delta Calculation:** Compares `POST_STATUS=$(git status --porcelain)` against `PRE_STATUS`. Only paths introduced during this turn (`DELTA_CHANGES`) are evaluated; pre-existing uncommitted user work or pre-existing untracked files are strictly preserved.
+   - **Content-Based Delta Calculation:** Computes `DELTA_CHANGES` = every file path whose diff hunk in `git diff HEAD` changed from `PRE_PATCH` (including pre-dirty files whose content changed or was wiped), plus any path in `git ls-files --others --exclude-standard` not present in `PRE_UNTRACKED`. A pre-existing modified or untracked file is ignored by the gate ONLY if its diff hunk remains completely unchanged; any modification to its content during the turn immediately pulls it into `DELTA_CHANGES` and subjects it to ownership validation.
    - **Ownership Evaluation:** Validates `DELTA_CHANGES` strictly against the Acceptance Gate Ownership Matrix:
      - Specialists: `.orchestrator/proposals/<prefix>-*` only.
      - Worker: Production code and `.env.example`/`.env.template` only (zero tests, zero governance).
@@ -160,7 +173,7 @@ Instead of fragile string regex pattern-matching on shell commands, the factory 
      - Orchestrator: Plans (`.orchestrator/plans/*`), governance (`ARCHITECTURE_LOCK.md`, `STACK_AND_PATTERNS_MATRIX.md`, `DATA_TOPOLOGY.md`, `DESIGN.md`, `PRODUCT.md`), and ADRs (`docs/adr/*`, `docs/handover.md`).
      - War-Room & `@explore`: **None** (zero file modifications).
    - Any unowned modification in `DELTA_CHANGES` halts the phase. Untracked unexpected files are purged by name; modified tracked files are presented to the user for decision.
-4. **Honest Scope:** The gate validates tracked repository changes and prevents silent commits; it does not sandbox the shell process or uncommitted gitignored files. Zero production secrets in development environments is a strict prerequisite.
+4. **Honest Scope & Escape Hatch:** The gate validates tracked repository changes and prevents silent commits; it does not sandbox the shell process or uncommitted gitignored files. Zero production secrets in development environments is a strict prerequisite. Note: The Single-Writer principle does not apply if the user switches to the built-in `build` agent via `Tab`.
 
 ---
 
@@ -174,11 +187,11 @@ The factory organizes all SDLC workflows into 11 standard operational commands t
 | **Greenfield Project Build** | `/new-project <vision>` | **Mode A** | `ARCHITECTURE_LOCK.md`<br>`.orchestrator/plans/<project>.md` | Stage 1A Negotiation -> Stage 1B War-Room -> Consensus Sign-Off -> Worker -> QA/SecOps Gates |
 | **Feature Evolution / Upgrade** | `/feature <description>` | **Mode B** | `.orchestrator/plans/feature-<name>.md` | 5-Platform Risk Tier (Tier 0–4) -> War-Room (if Tier 3/4) -> Specialist Sign-Off -> Worker -> QA/SecOps Gates |
 | **Bug Fixing & Triage** | `/fix <issue/symptoms>` | **Mode C** | `.orchestrator/plans/fix-<name>.md` | 4-Stage Isolated TDD: Multi-symptom triage -> Failing Reproduction Test First -> Single-Writer Fix -> QA PASS |
-| **UI Polish & Anti-Slop** | `/ui-polish <target>` | **UI Craft Gate** | `.orchestrator/plans/ui-polish-<name>.md` | Tier 1 -> WCAG 2.2 AA (>= 4.5:1) -> RTL Survival -> Anti-Slop Checklist -> Android M3 / Apple HIG Craft -> QA |
+| **UI Polish & Anti-Slop** | `/ui-polish <target>` | **UI Craft Gate** | `.orchestrator/plans/ui-polish-<name>.md` | Tier 1 by default -> WCAG 2.2 AA, RTL, Anti-Slop, native craft -> QA. Escalate to Tier 3 + `secops-auditor` if money, permissions, or auth display changes |
 | **Clean-Code Refactoring** | `/refactor <scope>` | **Refactor Gate** | `.orchestrator/plans/refactor-<name>.md` | Characterization tests pass first -> Clean-Hexagonal refactoring via Worker -> Zero behavioral drift check |
-| **Tier 4 DB Migration** | `/migrate <description>` | **Migration Gate** | `.orchestrator/plans/migrate-<name>.md` | Tier 4 -> Expand-Migrate-Switch-Contract design via War-Room -> User approval -> Rehearsal & rollback script |
+| **Tier 4 DB Migration** | `/migrate <description>` | **Migration Gate** | `.orchestrator/plans/migrate-<name>.md` | Tier 4 design of all four phases. Worker executes **Expand + dual-write only**. Migrate and Switch are later plans. Contract is a subsequent release. User approval before any backfill, switch, or drop |
 | **QA & Security Audit** | `/audit [scope]` | **Audit Gate** | `artifacts/qa-reports/<task-id>/<run-id>/report.json`<br>`SECURITY_EVIDENCE_MATRIX.md` | Risk-Tiered QA (`qa-test-assurance`) + AppSec Red-Team (`secops-auditor`) -> auto-generates fix plan if defects found |
-| **Release Preparation** | `/release <version>` | **Release Gate** | Release manifest & changelog | Pre-flight QA on all platforms -> macOS/Xcode runner check (`PLATFORM_REQUIRED`) -> App Store/ASO review -> User sign-off |
+| **Release Preparation** | `/release <version>` | **Release Gate** | Release manifest & changelog | Pre-flight QA + SecOps. `PLATFORM_REQUIRED` workflow is written by the Worker, not the orchestrator. User sign-off before version bump, tag, or publish |
 | **Resume Interrupted Plan** | `/resume [plan-name]` | **Resume Engine** | Active `.orchestrator/plans/<name>.md` | Locates first uncompleted phase `[ ]` -> verifies git status -> directs Worker to resume seamlessly |
 | **Adversarial Critique** | `/war-room <decision>` | **Stage 1B Gate** | War-Room Closed Deliberation Log | 5 Personas (Engineer, Devil's Advocate, Cynical User, Domain Expert, Maestro) to destroy weak assumptions |
 
@@ -317,7 +330,7 @@ Used to eliminate AI visual tropes, elevate aesthetic quality, and enforce platf
 flowchart TD
     UIPolish(["/ui-polish <target screen/component>"]) --> LoadSkill["1. Load ui-craft-and-anti-slop Skill<br>Read craft-floor.md & native-android-ios.md"]
     
-    LoadSkill --> ReviewAudit["2. Visual & Architectural Review (Tier 1)<br>• WCAG 2.2 AA Contrast (>= 4.5:1)<br>• Tabular Numbers on financial/numeric data<br>• Full RTL Bi-directional Survival<br>• Spacing, Typography & Focus Rings"]
+    LoadSkill --> ReviewAudit["2. Visual Review<br>• Default Tier 1<br>• Escalate to Tier 3 + secops-auditor<br>if money, permissions, or auth display changes<br>• WCAG 2.2 AA Contrast (>= 4.5:1)<br>• RTL Survival and tabular numbers"]
     
     ReviewAudit --> SlopScan["3. AI-Slop Checklist Scan<br>❌ Nested cards inside cards<br>❌ Generic purple/blue AI gradients<br>❌ Low-contrast gray-on-gray text<br>❌ Redundant decorative eyebrow pills<br>❌ Unstyled browser focus rings/scrollbars"]
     
@@ -331,14 +344,14 @@ flowchart TD
     FluidCheck --> WriteUIPlan
 
     WriteUIPlan --> ExecUI["5. Direct worker-executor<br>Apply styles, typography, layouts & assets"]
-    ExecUI --> VerifyQA["6. Verify via qa-test-assurance<br>Visual, accessibility & RTL verification"]
+    ExecUI --> VerifyQA["6. Verify via qa-test-assurance<br>Visual, accessibility and RTL<br>Plus secops-auditor when Tier 3"]
 ```
 
 ---
 
 ### 5.6 Case 5: Tier 4 Zero-Downtime Database Migration (`/migrate`)
 
-Used for safe, zero-downtime relational or vector database migrations:
+Used for safe, zero-downtime relational or vector database migrations. The first `/migrate` execution implements Expand and dual-write only. Migrate and Switch are later plans. Contract is a subsequent release after old clients retire:
 
 ```mermaid
 flowchart LR
@@ -347,19 +360,19 @@ flowchart LR
         E2["Deploy dual-write adapter"]
     end
 
-    subgraph P2 ["Phase 2: Migrate"]
+    subgraph P2 ["Phase 2: Migrate — later plan"]
         M1["Backfill historical records<br>Bounded idempotent batches"]
         M2["Verify backfill consistency"]
     end
 
-    subgraph P3 ["Phase 3: Switch"]
+    subgraph P3 ["Phase 3: Switch — later plan"]
         S1["Switch reads to new schema"]
         S2["Switch primary writes to new schema"]
     end
 
-    subgraph P4 ["Phase 4: Contract"]
+    subgraph P4 ["Phase 4: Contract — later release"]
         C1["Deprecate legacy adapter"]
-        C2["Safely drop old column/table"]
+        C2["Drop old column/table<br>later release only"]
     end
 
     P1 --> P2 --> P3 --> P4
