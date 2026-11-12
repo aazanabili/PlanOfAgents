@@ -23,7 +23,7 @@ Validate root `/robots.txt` per origin without blocking required CSS/JS/fonts/im
 - **Search / Citation Bots:** `Googlebot`, `Bingbot`, `OAI-SearchBot`, `PerplexityBot`, `Claude-SearchBot`.
 - **AI Training / Grounding Tokens:** `Google-Extended`, `GPTBot`, `ClaudeBot`, `CCBot`.
 - **User-Triggered Retrieval Agents:** `ChatGPT-User`, `Perplexity-User`, `Claude-User`.
-Configure `robots.txt` and snippet controls (`max-snippet`, `max-image-preview:large`) according to project licensing policy. Conditional `llms.txt` or structured Markdown docs exports must reflect authoritative public data and never expose internal prompts, `AGENTS.md`, or secrets.
+Configure `robots.txt` and snippet controls (`max-snippet`, `max-image-preview:large`) according to project licensing policy. Conditional `/llms.txt` and `/llms-full.txt` structured Markdown docs exports must reflect authoritative public data and never expose internal prompts, `AGENTS.md`, or secrets.
 
 ## 6. Sitemaps, Feeds, and IndexNow Automation (Sections 8 & 9)
 - Generate valid UTF-8 XML sitemaps (`<= 50,000` URLs / `50 MB` per file, partitioned via sitemap index when needed) containing only public, canonical, `200 OK`, indexable URLs with accurate `lastmod` timestamps (reflecting real content modifications, never deploy time).
@@ -45,7 +45,7 @@ Control unbounded filter/facet/sort URL combinations. Set explicit `Cache-Contro
 ## 10. Accessibility (WCAG 2.2 AA), Agentic Use & MCP/WebMCP (Section 15)
 - Enforce **WCAG 2.2 AA**: semantic landmarks (`<main>`, `<nav>`, `<header>`), heading hierarchy, explicit form labels/error associations, keyboard navigation, visible focus indicators, color contrast, and screen-reader announcements (`aria-live`).
 - **MCP & WebMCP Readiness:**
-  - Expose backend capabilities to authorized AI agents via **Model Context Protocol (MCP)** tools/resources using strict schemas from `packages/shared-contracts`.
+  - Expose backend capabilities to authorized AI agents via **Model Context Protocol (MCP)** tools/resources (Stdio or Streamable HTTP with **OAuth 2.1 + PKCE Authorization**) using strict schemas from `packages/shared-contracts`.
   - Expose browser-side interactive workflows via **W3C WebMCP (`navigator.modelContext`)** with clear semantic labels, deterministic states, and human-in-the-loop confirmation for any financial or destructive action.
 - **Cross-Platform Native Deep Linking & ASO (Windows, Linux, Android, Apple):**
   - Configure verified `.well-known/assetlinks.json` (Android App Links) and `.well-known/apple-app-site-association` (iOS/macOS Universal Links).

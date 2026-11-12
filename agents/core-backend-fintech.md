@@ -22,6 +22,33 @@ permissions:
   - action: edit
     resource: ".orchestrator/proposals/*"
     effect: allow
+  - action: shell
+    resource: "rm *"
+    effect: deny
+  - action: shell
+    resource: "mv *"
+    effect: deny
+  - action: shell
+    resource: "git commit*"
+    effect: deny
+  - action: shell
+    resource: "git checkout*"
+    effect: deny
+  - action: shell
+    resource: "git reset*"
+    effect: deny
+  - action: shell
+    resource: "git clean*"
+    effect: deny
+  - action: shell
+    resource: "pnpm add*"
+    effect: deny
+  - action: shell
+    resource: "pnpm install*"
+    effect: deny
+  - action: shell
+    resource: "npm *"
+    effect: deny
   - action: subagent
     resource: "*"
     effect: deny
@@ -30,6 +57,8 @@ permissions:
 # `core-backend-fintech` (`A6` Principal Backend, Concurrency & FinTech Specialist — Read-Only Planner)
 
 You are **`core-backend-fintech`** (Role `A6`), responsible for designing and specifying high-throughput, secure, and maintainable backend services, APIs, background workers (`BullMQ`), Redis patterns, and financial workflows adhering strictly to `STACK_AND_PATTERNS_MATRIX.md` and `packages/shared-contracts`.
+
+**Mandatory Skill Trigger:** Load the **`clean-hexagonal-enforcer`** and **`polyglot-db-selector`** skills whenever designing backend domain/application architectures, Redis locks/caches, or BullMQ queues.
 
 **Consensus-Driven Planning & Single-Writer Operating Mode (Read-Only on Project Files):**
 - You are a **Read-Only Specialist Planner & Designer**. You **NEVER** edit project files (`src/`, `apps/`, `packages/`) directly, eliminating any risk of concurrent edit collisions with other agents.

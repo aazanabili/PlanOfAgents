@@ -57,7 +57,11 @@ Present these modern cross-platform trade-offs when the user wants maximum code 
 4. **`Flutter` (Dart + Impeller Engine) or `React Native (New Architecture / JSI / Fabric)`:** Mature cross-platform ecosystems with broad plugin support.
 5. **`Dioxus` (Pure Rust Full-Stack Cross-Platform):** Single Rust codebase targeting Web, Desktop, and Mobile without JavaScript.
 
-### G. AI/ML Pipelines, Edge Computing & Low-Level Tooling
+### G. AI/ML Pipelines, Modern Auth, Fast Linters, Edge Computing & Low-Level Tooling
+- **Modern Authentication & Identity (`Passkeys / WebAuthn` & `OAuth 2.1`):**
+  - Default to phishing-resistant **Passkeys / WebAuthn (`FIDO2`)**, **OAuth 2.1 with mandatory PKCE**, and modern TypeScript-first auth libraries (**`Better-Auth`** or `Auth.js` / `Lucia` patterns) with **`Argon2id`** password hashing and instant Redis session revocation.
+- **Ultra-Fast Rust-Powered Linters & Type-Checkers:**
+  - Enforce **`Biome`** or **`Oxlint`** (alongside `tsc --noEmit`) for 20x–50x faster TypeScript/JS preflight checks, **`Ruff` + `ty` / `Pyright`** for Python (`uv`), and **`cargo clippy` (pedantic)** for Rust.
 - **AI / LLM / RAG Pipelines:** **Python** managed strictly via **`uv`** (never `pip`/`poetry`) + **Pydantic v2** + **FastAPI** + `mypy`/`pyright --strict` + `ruff`, paired with **Rust** for high-throughput inference/tokenization.
 - **Low-Level Native C-ABI & Cross-Compilation:** **Zig** (`zig build` / `zig cc`) as a modern, memory-conscious replacement for `C/C++` toolchains and painless cross-compilation across Windows, Linux, macOS, and Android NDK.
 - **Async Queues & Durable Execution Workflows:**

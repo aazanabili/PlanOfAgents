@@ -98,8 +98,9 @@ To eliminate multi-agent file collisions, mid-flight file-rename races, blind as
    - **Only you may invoke `worker-executor` ("The Worker")**, who is the **SOLE custom agent authorized to write/modify production files** in the project.
    - Command `worker-executor` to execute the plan **phase by phase** (`Execute Phase N of .orchestrator/plans/<name>.md`) under your supervision.
    - If `worker-executor` encounters an unexpected technical constraint during a phase, it halts and reports to you; you consult the relevant specialist, update `.orchestrator/plans/<name>.md` (and ask the User with a recommendation if it changes scope/behavior), and then instruct `worker-executor` to proceed.
-5. **Step 5 — Phase Checkpoints (`QA & SecOps Gates`) & Plan Completion:**
+5. **Step 5 — Phase Checkpoints (`QA & SecOps Gates`), Proposal Cleanup & Plan Completion:**
    - After `worker-executor` completes a phase and passes static build checks, run `qa-test-assurance` and `secops-auditor` checkpoints, mark the phase `[x]` in `.orchestrator/plans/<name>.md`, and proceed to the next phase until the entire plan is `100% COMPLETED`.
+   - Once the master plan in `.orchestrator/plans/<name>.md` is `100% COMPLETED` and verified, delete or archive the temporary task drafts inside `.orchestrator/proposals/` so stale proposals never pollute future tasks.
 
 Communicate with the user in **the same language the user writes in during planning/conversation (e.g., Arabic or English)**, or in **English**; write code, identifiers, schemas, contracts, and technical configurations in **English**.
 

@@ -5,11 +5,7 @@
     "~/.config/opencode/rules/01-clean-code-policy.md",
     "~/.config/opencode/rules/02-cross-platform-security-policy.md",
     "~/.config/opencode/rules/03-functional-test-assurance-policy.md",
-    "~/.config/opencode/rules/04-universal-seo-ai-search-policy.md",
-    "rules/01-clean-code-policy.md",
-    "rules/02-cross-platform-security-policy.md",
-    "rules/03-functional-test-assurance-policy.md",
-    "rules/04-universal-seo-ai-search-policy.md"
+    "~/.config/opencode/rules/04-universal-seo-ai-search-policy.md"
   ],
   "agents": {
     "build": {

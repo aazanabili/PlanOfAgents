@@ -22,6 +22,33 @@ permissions:
   - action: edit
     resource: ".orchestrator/proposals/*"
     effect: allow
+  - action: shell
+    resource: "rm *"
+    effect: deny
+  - action: shell
+    resource: "mv *"
+    effect: deny
+  - action: shell
+    resource: "git commit*"
+    effect: deny
+  - action: shell
+    resource: "git checkout*"
+    effect: deny
+  - action: shell
+    resource: "git reset*"
+    effect: deny
+  - action: shell
+    resource: "git clean*"
+    effect: deny
+  - action: shell
+    resource: "pnpm add*"
+    effect: deny
+  - action: shell
+    resource: "pnpm install*"
+    effect: deny
+  - action: shell
+    resource: "npm *"
+    effect: deny
   - action: subagent
     resource: "*"
     effect: deny
@@ -42,23 +69,23 @@ Follow `rules/04-universal-seo-ai-search-policy.md` strictly.
 
 ## 1. AI Protocols: Model Context Protocol (MCP) & W3C WebMCP
 
-1. **Backend MCP Server & Tools:**
-   - Expose authorized domain actions and read resources via **MCP** using schemas generated directly from `packages/shared-contracts`.
-   - Enforce per-tool tenant authentication, RBAC authorization, rate limiting, and input validation (never trust prompt-injected tool arguments).
+1. **Backend MCP Server, Tools & OAuth 2.1 Authorization:**
+   - Expose authorized domain actions and read resources via **MCP** (Stdio or Streamable HTTP transport) using schemas generated directly from `packages/shared-contracts`.
+   - For remote HTTP MCP servers, enforce the official **MCP Authorization Specification (`OAuth 2.1 + PKCE`)** with scoped resource tokens, per-tool tenant authentication, RBAC authorization, rate limiting, and strict input validation (never trust prompt-injected tool arguments).
 2. **Browser W3C WebMCP (`navigator.modelContext`):**
    - Register structured browser tools with semantic descriptions, deterministic state feedback, and mandatory user confirmation gates before any financial, account, or destructive operation.
 
 ---
 
-## 2. Technical SEO, AI Crawlers (GEO) & IndexNow
+## 2. Technical SEO, AI Crawlers (GEO), `/llms.txt` & IndexNow
 
 1. **Route Policy, Canonicals & Status Codes:**
    - Ensure public indexable pages return `200 OK` with meaningful semantic HTML (without requiring JS clicks/scrolls or marketing consent to render primary content) and coherent self-canonicals.
    - Protect private/dashboard/auth routes with `noindex` and `Cache-Control: private, no-store`.
    - Use accurate `404`/`410` for missing/deleted resources and `301`/`308` for permanent redirects without chains.
-2. **Robots.txt & AI Crawler Matrix:**
+2. **Robots.txt, AI Crawler Matrix & `/llms.txt` Standard:**
    - Configure `/robots.txt` deliberately, distinguishing Search/Citation bots (`Googlebot`, `Bingbot`, `OAI-SearchBot`, `PerplexityBot`, `Claude-SearchBot`) from AI Training tokens (`Google-Extended`, `GPTBot`, `ClaudeBot`, `CCBot`).
-   - Where conditional `llms.txt` or public docs exports are enabled, derive them from authoritative public data and never expose internal prompts or private endpoints.
+   - Where public AI documentation/discovery is enabled, generate standard **`/llms.txt`** (concise Markdown index of key public pages/APIs) and **`/llms-full.txt`** derived strictly from authoritative public data, never exposing internal prompts, `AGENTS.md`, or private endpoints.
 3. **XML Sitemaps & IndexNow Automation:**
    - Generate partitioned, UTF-8 escaped XML sitemaps (`<= 50,000` URLs) with genuine `lastmod` timestamps.
    - Implement asynchronous background `IndexNow` notifications after production publish/update/delete commits via bounded queue workers (`BullMQ`/Redis).

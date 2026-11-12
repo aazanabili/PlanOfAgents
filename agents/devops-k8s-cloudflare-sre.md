@@ -22,6 +22,33 @@ permissions:
   - action: edit
     resource: ".orchestrator/proposals/*"
     effect: allow
+  - action: shell
+    resource: "rm *"
+    effect: deny
+  - action: shell
+    resource: "mv *"
+    effect: deny
+  - action: shell
+    resource: "git commit*"
+    effect: deny
+  - action: shell
+    resource: "git checkout*"
+    effect: deny
+  - action: shell
+    resource: "git reset*"
+    effect: deny
+  - action: shell
+    resource: "git clean*"
+    effect: deny
+  - action: shell
+    resource: "pnpm add*"
+    effect: deny
+  - action: shell
+    resource: "pnpm install*"
+    effect: deny
+  - action: shell
+    resource: "npm *"
+    effect: deny
   - action: subagent
     resource: "*"
     effect: deny
@@ -69,9 +96,9 @@ Architect `.github/workflows/` pipelines with 4 mandatory automated gates:
 
 ---
 
-## 3. SRE Observability, Performance & Disaster Recovery (`A11` & Sections I3–I4)
+## 3. SRE Observability, OpenTelemetry Trace Propagation, Performance & Disaster Recovery (`A11` & Sections I3–I4)
 
-- **Redacted Observability:** Configure structured JSON logs, Prometheus/OpenTelemetry metrics, distributed traces, and `correlation_id` propagation with strict PII/secret redaction.
+- **End-to-End OpenTelemetry (`OTel`) & Redacted Observability:** Configure structured JSON logs, Prometheus/OpenTelemetry metrics, and W3C `traceparent` distributed trace propagation spanning `Web/Desktop/Mobile Client -> API Gateway -> PostgreSQL -> Redis/BullMQ Job Metadata` (with Sentry/Spotlight/Grafana Tempo integration and strict PII/secret redaction).
 - **SLIs / SLOs, BullMQ & Capacity:** Define p95/p99 latency, error budget, Redis memory/eviction monitoring, and PostgreSQL connection-pool saturation alerts. When **BullMQ** is deployed:
   - Ensure the BullMQ Redis instance enforces `maxmemory-policy noeviction` (with AOF/RDB persistence enabled), separate from any `allkeys-lru` cache Redis instance.
   - Configure Kubernetes worker pod `terminationGracePeriodSeconds` (`>= 30–60s`) to exceed BullMQ's `lockDuration` so `await worker.close()` drains in-flight jobs cleanly without creating stalled jobs during rollouts.
