@@ -54,8 +54,8 @@ Simply copy **`opencode.json`**, **`AGENTS.md`**, and the **`.opencode/`** folde
         └── audit.md                         # /audit
 ```
 
-### Important Tip: Keeping Agent Configs Out of Your Project's Git History (`.gitignore`)
-If you want to use this agent system inside a project **without committing the agent files to that project's Git repository** (or if you want to ignore runtime plan/QA artifacts), add these lines to your target project's `.gitignore` (or `.git/info/exclude`):
+### Keeping Agent Configs Out of Git (`.gitignore`)
+If you want to use this agent system inside a project **without committing agent configuration files to that project's Git repository**, add these lines to your target project's `.gitignore` (or `.git/info/exclude`):
 
 ```gitignore
 # OpenCode Local Agent Factory & Orchestrator Artifacts
@@ -67,25 +67,265 @@ artifacts/qa-reports/
 artifacts/secops-reports/
 ```
 
-*(Note: If you later want to install this globally across all projects on a machine instead of a single project, copy `opencode.json`, `AGENTS.md`, and the contents inside `.opencode/*` directly into `~/.config/opencode/` and change `.opencode/rules/` to `~/.config/opencode/rules/` in `opencode.json`).*
+---
+
+## 2. System Architecture & Topology
+
+The Factory implements the **Consensus-Driven Master Plan & Single-Writer Principle**. All domain specialists read and propose architecture in parallel, but **only one agent (`worker-executor`) writes production code**, strictly guided by an approved master plan.
+
+```mermaid
+flowchart TD
+    User(["👤 USER (Natural Language / Prompt)"])
+
+    subgraph OrchestrationLayer ["1. Strategic Orchestration & User Interface"]
+        Manager["🧠 architect-orchestrator (Primary — Pro Tier)<br>• O0 Orchestration & Consensus Director<br>• A1 Requirements & A2 Architecture Lock<br>• A12 Handover & Documentation"]
+        WarRoom["⚔️ war-room-council (Subagent — Pro Tier)<br>• 5 Adversarial Personas<br>• Pre-Lock Stress Testing Gate"]
+    end
+
+    subgraph SpecialistsLayer ["2. Read-Only Domain Specialists (Proposals & Confidence Sign-Off)"]
+        direction TB
+        DB["💾 polyglot-data-architect (Flash Tier)<br>• A3 PostgreSQL / Redis / BullMQ / Vector<br>• A4 API Contracts & Zod Schemas"]
+        Backend["⚡ core-backend-fintech (Pro Tier)<br>• A6 Hexagonal Domain Logic & APIs<br>• Concurrency Locks & Stripe/Ledger"]
+        UI["🎨 cross-platform-ui (Flash Tier)<br>• A5 UX/Accessibility & A7 Front-End<br>• Web + Win/Linux + Android/Apple"]
+        MCP["🌐 mcp-seo-geo-agent (Flash Lite Tier)<br>• MCP/WebMCP Server Protocols<br>• Technical SEO / GEO / ASO"]
+        DevOps["🚀 devops-k8s-cloudflare-sre (Flash Tier)<br>• A10 Docker / K8s / Multi-OS CI/CD<br>• A11 Cloudflare Zero-Trust & SRE"]
+    end
+
+    subgraph PlanFolder ["3. Central Plan of Record"]
+        PlanDoc["📋 .orchestrator/plans/<name>.md<br>• Specialist Confidence Matrix<br>• Phased & Atomic Steps [x]<br>• Explicit File Manifest"]
+    end
+
+    subgraph ExecutionLayer ["4. Single-Writer Execution (The Worker)"]
+        Worker["🔨 worker-executor (Sole Production Writer — Flash Tier)<br>• Executes plan steps phase-by-phase<br>• Runs typecheck, lint, and build"]
+    end
+
+    subgraph VerificationLayer ["5. Isolated Quality & Security Gates"]
+        QA["🧪 qa-test-assurance (Test-Only Writer — Flash Tier)<br>• Writes unit, integration & E2E tests<br>• Emits artifacts/qa-reports/report.json"]
+        SecOps["🛡️ secops-auditor (Read-Only Auditor — Pro Tier)<br>• Audits diffs against Clean Code & OWASP<br>• Maintains SECURITY_EVIDENCE_MATRIX.md"]
+    end
+
+    User <-->|"Natural dialogue, Clarifications & Approval"| Manager
+    Manager <-->|"Pre-Lock Adversarial Challenge"| WarRoom
+    Manager <-->|"Deliberation & Sign-Off (CONFIDENCE: APPROVED)"| SpecialistsLayer
+    Manager -->|"Writes Master Phased Plan"| PlanDoc
+    Manager -->|"Directs Phase by Phase"| Worker
+    PlanDoc -.->|"Guides file edits"| Worker
+    Worker -->|"Build artifacts & code changes"| VerificationLayer
+    VerificationLayer -->|"Pass / Fail Reports"| Manager
+    QA -.->|"Reports defects to"| Manager
+    SecOps -.->|"Reports vulnerabilities to"| Manager
+```
 
 ---
 
-## 2. How the System Operates
+## 3. Permission & Responsibility Matrix
 
-1. **Preserved OpenCode Default Agents (`build`, `plan`, `general`, `explore`):**
-   - `architect-orchestrator` starts as the `default_agent`, while OpenCode's built-in primary agents (`build` and `plan`) remain 100% preserved and switchable anytime via the **`Tab`** key, and built-in subagents (`@general` and `@explore`) remain callable at any time.
-2. **Consensus-Driven Master Plan + User Escalation + Single-Writer ("The Worker"):**
-   - All 5 domain specialists (`polyglot-data-architect`, `core-backend-fintech`, `cross-platform-ui`, `mcp-seo-geo-agent`, `devops-k8s-cloudflare-sre`) are **Read-Only Planners** on project source files.
-   - `architect-orchestrator` deliberates with them until every involved specialist grants `CONFIDENCE: APPROVED`.
-   - **Whenever anything is ambiguous or disputed among specialists:** `architect-orchestrator` pauses and asks you directly (in the same language you write in, or in English) with clear options and **the Manager's explicit recommendation**.
-   - Once approved, `architect-orchestrator` writes the exhaustive phased plan in `.orchestrator/plans/<name>.md` and directs **`worker-executor` ("The Worker")** phase by phase.
-3. **3-Tier Model Optimization (`Pro` / `Flash` / `Flash Lite`):**
-   - Each agent file in `.opencode/agents/*.md` includes a `# Recommended Model Tier:` header comment so you can either inherit the active UI model (default) or uncomment `# model:` to pin `Pro`, `Flash`, or `Flash Lite` models per agent.
+Every agent's file system, shell execution, and subagent invocation rights are strictly bounded in `.opencode/agents/*.md` and enforced via `opencode.json` (OpenCode V2 last-matching-rule-wins):
+
+| Agent Name | OpenCode Mode | Read Scope | Edit / Write Scope | Shell Capabilities | Subagent Authority |
+| :--- | :---: | :--- | :--- | :--- | :---: |
+| **`architect-orchestrator`** | `primary` (Default) | Full (Secrets denied) | Governance files (`*.md`), `docs/*`, `.orchestrator/*` | Inspection & verification (`git status`, tests); destructive Git denied | **Full (`allow: *`)** — Sole invoker of all subagents |
+| **`war-room-council`** | `subagent` | Full (Secrets denied) | **Denied (`*`)** — Zero file edits | **Denied (`*`)** — Zero shell commands | Denied |
+| **`polyglot-data-architect`** | `subagent` | Full (Secrets denied) | Drafts only (`.orchestrator/proposals/*`) | Read-only inspection; package/git edits denied | Denied |
+| **`core-backend-fintech`** | `subagent` | Full (Secrets denied) | Drafts only (`.orchestrator/proposals/*`) | Read-only inspection; package/git edits denied | Denied |
+| **`cross-platform-ui`** | `subagent` | Full (Secrets denied) | Drafts only (`.orchestrator/proposals/*`) | Read-only inspection; package/git edits denied | Denied |
+| **`mcp-seo-geo-agent`** | `subagent` | Full (Secrets denied) | Drafts only (`.orchestrator/proposals/*`) | Read-only inspection; package/git edits denied | Denied |
+| **`devops-k8s-cloudflare-sre`** | `subagent` | Full (Secrets denied) | Drafts only (`.orchestrator/proposals/*`) | Read-only inspection; package/git edits denied | Denied |
+| **`worker-executor`** ("The Worker") | `subagent` | Full (Secrets denied) | **Sole Production Code Writer** (Production code + `.env.example`). Blocked from tests, plans, and `.opencode/*` | Builds, installs packages (`pnpm`/`uv`/`cargo`), runs compiler; destructive Git denied | Denied |
+| **`qa-test-assurance`** | `subagent` | Full (Secrets denied) | **Test-Only Writer** (`*test*`, `*spec*`, `e2e/*`, `artifacts/qa-reports/*`). Blocked from production code | Runs test runners (`pnpm test`, `pytest`, `cargo test`); package installs denied | Denied |
+| **`secops-auditor`** | `subagent` | Full (Secrets denied) | `SECURITY_EVIDENCE_MATRIX.md` & `artifacts/secops-reports/*`. Blocked from production code | Static analysis (`pnpm audit`, `cargo audit`, linters); destructive commands denied | Denied |
+| **Built-In `plan` / `build`** | `primary` (Tab) | Full (Secrets denied) | Standard OpenCode rules | Standard OpenCode rules | OpenCode defaults |
+| **Built-In `@general` / `@explore`** | `subagent` | Full (Secrets denied) | Standard OpenCode rules | Standard OpenCode rules | OpenCode defaults |
 
 ---
 
-## 3. Recommended Model Tier Matrix (`Pro` vs. `Flash` vs. `Flash Lite`)
+## 4. Master Use-Case & Slash Command Matrix
+
+The factory organizes all SDLC workflows into 6 standard operational modes triggered by prompts or slash commands:
+
+| Workflow Intent | Slash Command | Orchestrator Mode | Primary Plan / Artifact | Key Gates & Verification |
+| :--- | :--- | :---: | :--- | :--- |
+| **Greenfield Project Build** | `/new-project <vision>` | **Mode A** | `ARCHITECTURE_LOCK.md`<br>`.orchestrator/plans/<project>.md` | Stage 1A Negotiation -> Stage 1B War-Room -> Consensus Sign-Off -> Worker -> QA/SecOps Gates |
+| **Feature Evolution / Upgrade** | `/feature <description>` | **Mode B** | `.orchestrator/plans/feature-<name>.md` | 5-Platform Risk Tier (Tier 0–4) -> War-Room (if Tier 3/4) -> Specialist Sign-Off -> Worker -> QA/SecOps Gates |
+| **Bug Fixing & Triage** | `/fix <issue/symptoms>` | **Mode C** | `.orchestrator/plans/fix-<name>.md` | 4-Stage Isolated TDD: Multi-symptom triage -> Failing Reproduction Test First -> Single-Writer Fix -> QA PASS |
+| **UI Polish & Anti-Slop** | `/ui-polish <target>` | **Mode D** | `.orchestrator/plans/ui-polish-<name>.md` | WCAG 2.2 AA (>= 4.5:1) -> RTL Survival -> Anti-Slop Checklist -> Android M3 / Apple HIG Craft -> Worker |
+| **QA & Security Audit** | `/audit [scope]` | **Audit Gate** | `artifacts/qa-reports/report.json`<br>`SECURITY_EVIDENCE_MATRIX.md` | Risk-Tiered Functional QA (`qa-test-assurance`) + AppSec Red-Team Review (`secops-auditor`) + 5-Bullet Report |
+| **Adversarial Critique** | `/war-room <decision>` | **Stage 1B Gate** | War-Room Closed Deliberation Log | 5 Personas (Engineer, Devil's Advocate, Cynical User, Domain Expert, Maestro) to destroy weak assumptions |
+
+---
+
+## 5. End-to-End Workflow Lifecycles
+
+### 5.1 Case 1: Greenfield Project Build (`Mode A` / `/new-project`)
+
+Used when creating a new application, service, or multi-platform client from scratch.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor User as 👤 USER
+    participant Arch as 🧠 architect-orchestrator
+    participant War as ⚔️ war-room-council
+    participant Specs as 📚 Read-Only Specialists
+    participant Worker as 🔨 worker-executor
+    participant QA as 🧪 qa-test-assurance
+    participant Sec as 🛡️ secops-auditor
+
+    Note over User, Arch: STAGE 1A: Discovery & Stack Negotiation
+    User->>Arch: /new-project or project description
+    Arch->>Arch: Load stack-pattern-negotiator & polyglot-db-selector skills
+    Arch->>User: Propose STACK_AND_PATTERNS_MATRIX.md, DATA_TOPOLOGY.md, and DESIGN.md
+
+    Note over Arch, War: STAGE 1B: Adversarial War-Room Council
+    Arch->>War: Convene 5 personas to stress-test stack, scale, latency & costs
+    War-->>Arch: Unvarnished critique & Maestro binding verdict
+    Arch->>User: Present resolved architecture & ask for approval
+    User-->>Arch: Final Approval -> STATUS: LOCKED in ARCHITECTURE_LOCK.md
+
+    Note over Arch, Specs: STAGE 2: Autonomous Factory Implementation
+    Arch->>Specs: Deliberate on shared-contracts, DB schemas, APIs, UI shells, CI/CD
+    Specs-->>Arch: CONFIDENCE: APPROVED (All specialists agree)
+    opt If Ambiguity or Inter-Specialist Dispute Arises
+        Arch->>User: Pause and ask User with Options + Manager's Recommendation
+        User-->>Arch: User Decision
+    end
+    Arch->>Arch: Write exhaustive master plan in .orchestrator/plans/<project>.md
+
+    loop Phase by Phase Execution
+        Arch->>Worker: Command Worker to execute Phase N steps
+        Worker->>Worker: Write production code & run typecheck/build
+        Worker-->>Arch: Phase N complete [x]
+        Arch->>QA: Execute Risk-Tiered QA test suite
+        QA-->>Arch: QA report.json (PASS / FAIL)
+        Arch->>Sec: Run AppSec & Clean Code verification
+        Sec-->>Arch: Update SECURITY_EVIDENCE_MATRIX.md
+        opt Bounded Self-Healing (Max 3 attempts/cycle)
+            Arch->>Worker: Dispatch diagnosis & fix failure
+        end
+    end
+
+    Arch->>User: Delivery Summary (Strict 5-Bullet Final Report)
+```
+
+---
+
+### 5.2 Case 2: Feature Evolution or Upgrade (`Mode B` / `/feature`)
+
+Used when adding a new endpoint, screen, workflow, or third-party integration to an existing codebase.
+
+```mermaid
+flowchart TD
+    Start(["/feature <description>"]) --> Impact["1. Platform Impact & Risk-Tiering (Tier 0 to Tier 4)<br>Web, Windows, Linux, Android, Apple"]
+    Impact --> RiskCheck{"Risk Tier >= Tier 3?<br>(Auth, Payments, DB Migration, IPC)"}
+
+    RiskCheck -- Yes --> WarRoom["⚔️ Invoke war-room-council<br>Attack design, second-order risks & data migration"]
+    RiskCheck -- No --> ConsultSpecs
+
+    WarRoom --> ConsultSpecs["2. Consult Affected Specialists (Read-Only)<br>polyglot-data-architect, core-backend, cross-platform-ui"]
+    ConsultSpecs --> Deliberation{"All specialists confirm<br>CONFIDENCE: APPROVED?"}
+
+    Deliberation -- No / Ambiguous --> UserEscalation["❓ Pause & Ask User<br>• Clear summary of options<br>• Manager's Explicit Recommendation"]
+    UserEscalation --> ConsultSpecs
+
+    Deliberation -- Yes --> AuthorPlan["3. Author Exhaustive Feature Plan<br>.orchestrator/plans/feature-<name>.md"]
+    AuthorPlan --> WorkerExec["4. Direct worker-executor Phase by Phase<br>Sole Production Writer updates source code"]
+    WorkerExec --> TestGate["5. Run qa-test-assurance<br>Unit, Integration & Contract tests"]
+    TestGate --> SecOpsGate["6. Run secops-auditor<br>Diff audit, clean code & security checks"]
+    SecOpsGate --> ReportDone["7. Mandatory Strict 5-Bullet Final Report"]
+```
+
+---
+
+### 5.3 Case 3: Bug Fixing & Incident Resolution (`Mode C` / `/fix`)
+
+Used to triage, reproduce, and surgically eliminate bugs using strict Test-Driven Development (TDD).
+
+```mermaid
+flowchart TD
+    BugReport(["/fix <issue/symptoms>"]) --> Triage["Stage 1: Multi-Symptom Triage & Root Cause<br>• Read logs, stack traces & affected code<br>• Consult Read-Only specialists for root cause<br>• Detect if 1 root cause resolves multiple symptoms"]
+    
+    Triage --> Consensus{"Specialist diagnosis<br>CONFIDENCE: APPROVED?"}
+    Consensus -- Ambiguous --> UserAsk["❓ Escalate to User with Manager's Recommendation"]
+    UserAsk --> Triage
+    Consensus -- Approved --> WritePlan["Stage 2: Write Surgical Bug-Fix Plan<br>.orchestrator/plans/fix-<problem-name>.md"]
+
+    WritePlan --> TDDTest["Stage 3: Failing Reproduction Test First<br>qa-test-assurance writes a test that reliably reproduces the bug<br>Outcome MUST be: FAIL"]
+    
+    TDDTest --> WorkerFix["Stage 4: Surgical Single-Writer Fix<br>worker-executor modifies code strictly per plan<br>Adheres to Hexagonal layers & zero side effects"]
+    
+    WorkerFix --> RerunQA["Stage 5: Verification Gate<br>Re-run qa-test-assurance -> MUST be: PASS"]
+    RerunQA --> SecDiff["Stage 6: SecOps Diff Review<br>secops-auditor verifies fix introduces no security regressions"]
+    SecDiff --> FinalFix["Stage 7: Output Strict 5-Bullet Final Report"]
+```
+
+---
+
+### 5.4 Case 4: UI/UX Enhancement & Anti-Slop Polish (`/ui-polish`)
+
+Used to eliminate AI visual tropes, elevate aesthetic quality, and enforce platform-specific craft standards.
+
+```mermaid
+flowchart TD
+    UIPolish(["/ui-polish <target screen/component>"]) --> LoadSkill["1. Load ui-craft-and-anti-slop Skill<br>Read craft-floor.md & native-android-ios.md"]
+    
+    LoadSkill --> ReviewAudit["2. Visual & Architectural Review<br>• WCAG 2.2 AA Contrast (>= 4.5:1)<br>• Tabular Numbers on financial/numeric data<br>• Full RTL Bi-directional Survival<br>• Spacing, Typography & Focus Rings"]
+    
+    ReviewAudit --> SlopScan["3. AI-Slop Checklist Scan<br>❌ Nested cards inside cards<br>❌ Generic purple/blue AI gradients<br>❌ Low-contrast gray-on-gray text<br>❌ Redundant decorative eyebrow pills<br>❌ Unstyled browser focus rings/scrollbars"]
+    
+    SlopScan --> PlatformCheck{"Target Platform?"}
+    PlatformCheck -- "Android" --> M3Check["Android Material 3 Slop Test<br>Dynamic Color, Edge-to-Edge, 1.3x font scaling"]
+    PlatformCheck -- "Apple iOS/macOS" --> HIGCheck["Apple HIG Slop Test<br>SF Pro, Dynamic Type, Safe Areas, System Haptics"]
+    PlatformCheck -- "Web / Desktop" --> FluidCheck["Responsive & Window Breakpoint Test<br>Custom scrollbars, selection styling, keyboard nav"]
+
+    M3Check --> WriteUIPlan["4. Write UI Polish Plan<br>.orchestrator/plans/ui-polish-<name>.md"]
+    HIGCheck --> WriteUIPlan
+    FluidCheck --> WriteUIPlan
+
+    WriteUIPlan --> ExecUI["5. Direct worker-executor<br>Apply styles, typography, layouts & assets"]
+    ExecUI --> VerifyBuild["6. Verify Build & Visual Integrity<br>Typecheck + CSS linting + Accessibility audit"]
+```
+
+---
+
+### 5.5 Case 5: Full Quality, Security & Clean Code Audit Gate (`/audit`)
+
+Used before release, pull requests, or deployment to verify high-reliability standards.
+
+```mermaid
+flowchart LR
+    subgraph Trigger ["Audit Request"]
+        AuditCmd["/audit [scope]"]
+    end
+
+    subgraph QAGate ["Gate 1: Functional Test Assurance"]
+        QAWorker["🧪 qa-test-assurance"]
+        QARun["• Unit & Component Tests<br>• Contract & API Integration<br>• Concurrency & Race Tests<br>• E2E User Journeys"]
+        QAReport["📄 artifacts/qa-reports/<task>/report.json<br>(8 Strict Test States)"]
+        QAWorker --> QARun --> QAReport
+    end
+
+    subgraph SecOpsGate ["Gate 2: AppSec & Clean Code Gate"]
+        SecWorker["🛡️ secops-auditor"]
+        SecRun["• OWASP ASVS / MASVS Audit<br>• 22 Clean Code Sections<br>• 7-Day Package Cooldown<br>• IPC Escape & Tenant Isolation"]
+        SecMatrix["📋 SECURITY_EVIDENCE_MATRIX.md<br>(Section J2 Evidence Table)"]
+        SecWorker --> SecRun --> SecMatrix
+    end
+
+    subgraph Synthesis ["Gate 3: Manager Decision"]
+        Decision{"All Gates Pass?"}
+        Verdict["5-Bullet Strict Final Report<br>• Changes<br>• Decisions<br>• Verification<br>• Limitations<br>• Runtime/Workspace"]
+    end
+
+    AuditCmd --> QAWorker
+    AuditCmd --> SecWorker
+    QAReport --> Decision
+    SecMatrix --> Decision
+    Decision --> Verdict
+```
+
+---
+
+## 6. Recommended Model Tier Matrix (`Pro` vs. `Flash` vs. `Flash Lite`)
 
 Because **deep architectural reasoning** (low token volume, high strategic risk) is strictly separated from **step-by-step code writing and testing** (high token volume, guided by `.orchestrator/plans/<name>.md`), assigning models across 3 tiers (`Pro`, `Flash`, `Flash Lite`) delivers **maximum quality while saving 70%–80% of total token cost**:
 
@@ -102,8 +342,53 @@ Because **deep architectural reasoning** (low token volume, high strategic risk)
 | **`qa-test-assurance.md`** | **`Flash`** | Medium – High | Writes and executes Unit, Integration, Concurrency, and E2E test suites rapidly against `packages/shared-contracts` and emits `report.json`. |
 | **`mcp-seo-geo-agent.md`** | **`Flash Lite`** | Low | Generates standardized protocol & discovery templates (`robots.txt`, `llms.txt`, `XML Sitemaps`, `JSON-LD`, `IndexNow`, `ASO`, and `MCP` schemas) governed by `04-universal-seo-ai-search-policy.md`. |
 
-### Optional Built-In OpenCode Agents (`opencode.json`):
+### Built-In OpenCode Agents (`opencode.json`):
 - **`plan` (Primary):** Recommended **`Pro`** (when used manually via `Tab` for architectural exploration).
 - **`build` (Primary) & `general` (Subagent):** Recommended **`Flash`** (or **`Pro`** for complex ad-hoc debugging).
 - **`explore` (Subagent):** Recommended **`Flash Lite`** (ultra-fast, read-only codebase search and file discovery).
 
+---
+
+## 7. How to Use: Cheat-Sheet & Daily Commands
+
+### Starting OpenCode in Your Target Project
+Once `opencode.json`, `AGENTS.md`, and `.opencode/` are in your project root, launch OpenCode:
+
+```bash
+opencode
+```
+`architect-orchestrator` automatically loads as your default primary agent.
+
+### Everyday Slash Commands
+- **Start a new multi-platform project:**
+  ```text
+  /new-project Build a high-performance offline-first inventory management system for Web, Windows, and Android.
+  ```
+- **Add a new feature:**
+  ```text
+  /feature Add Stripe subscription billing with tier-based feature gating and BullMQ webhook retries.
+  ```
+- **Fix a reported bug or crash:**
+  ```text
+  /fix The Android checkout button crashes with a null pointer exception when network is disconnected.
+  ```
+- **Audit and polish UI screens:**
+  ```text
+  /ui-polish Review the dashboard cards and tables for RTL support, WCAG contrast, and Anti-AI Slop compliance.
+  ```
+- **Run comprehensive QA & Security Audit:**
+  ```text
+  /audit Verify the entire codebase before release v1.2.0.
+  ```
+- **Convene the War-Room on a tough technical decision:**
+  ```text
+  /war-room Should we use Tauri v2 vs Electron for our multi-window desktop app, or use ElectricSQL vs PowerSync for local-first sync?
+  ```
+
+### Handling Orchestrator Escalations
+When requirements are ambiguous or specialists debate a design trade-off, `architect-orchestrator` pauses and presents:
+1. **Summary of the ambiguity or dispute.**
+2. **Concrete Options (Option A, Option B, etc.).**
+3. **Manager's Explicit Recommendation** (with technical rationale).
+
+Simply reply with your preferred choice (e.g., *"Option A"* or *"Proceed with Manager's Recommendation"*), and the orchestrator immediately updates the master plan and resumes autonomous execution.
