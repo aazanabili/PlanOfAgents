@@ -151,7 +151,7 @@ Global `permissions` (overridable by a later agent rule):
 
 - `external_directory` `*` = `ask` for every agent. No agent frontmatter overrides this.
 - Read deny: `*.env`, `*.env.*`, `*.pem`, `*.key`, `*.jks`, `*.keystore`, `*.p8`, `*.p12`, `*.pfx`, `*.mobileprovision`, `*id_rsa*`, `*id_ed25519*`, `*.npmrc`, `*secrets/*`. Later allows: `*.env.example`, `*.env.template`.
-- Edit deny: `*.env`, `*.env.*`, `*.pem`, `*.key`, `*.jks`, `*.keystore`, `*.p8`, `*.p12`, `*.pfx`, `*.mobileprovision`, `*secrets/*`, `.opencode/*`, `opencode.json`, `AGENTS.md`. There is no global permission allow for `.env.example` edits.
+- Edit deny: `*.env`, `*.env.*`, `*.pem`, `*.key`, `*.jks`, `*.keystore`, `*.p8`, `*.p12`, `*.pfx`, `*.mobileprovision`, `*id_rsa*`, `*id_ed25519*`, `*.npmrc`, `*secrets/*`, `*.ssh/*`, `*.aws/*`, `.opencode/*`, `opencode.json`, `AGENTS.md`. There is no global permission allow for `.env.example` edits.
 - Shell deny: `git reset --hard*`, `git checkout -- *`, `git clean*`, `git stash drop*`, `git stash clear*`, `git push*--force*`, `git push* -f*`, `rm -rf /*`, `rm -rf ~*`.
 - `subagent` `worker-executor` = `deny`. Only an agent rule that matches later can lift this. In this package, only `architect-orchestrator`'s `subagent: * allow` does that.
 
@@ -159,9 +159,7 @@ Global `permissions` (overridable by a later agent rule):
 
 - Shell hard-deny: the permission shell set above, plus `git restore*`, `git checkout -f*`, `git checkout *--force*`, `git switch --discard-changes*`, `git switch *-f*`.
 - Read hard-deny: `*.env*` (then `*.env.example*` and `*.env.template*` lift that policy deny only), `*.pem*`, `*.key*`, `*.jks*`, `*.keystore*`, `*.p8*`, `*.p12*`, `*.pfx*`, `*.mobileprovision*`, `*id_rsa*`, `*id_ed25519*`, `*.npmrc*`, `*secrets/*`, `*.ssh/*`, `*.aws/*`.
-- Edit hard-deny: `*.env*` (then example/template lift that policy deny only), `*.pem*`, `*.key*`, `*.jks*`, `*.keystore*`, `*.p8*`, `*.p12*`, `*.pfx*`, `*.mobileprovision*`, `*secrets/*`, `.opencode/*`, `opencode.json`, `AGENTS.md`.
-
-Residual gap in the shipped files: neither `permissions` nor `policies` deny **edits** of `*id_rsa*`, `*.npmrc*`, `*.ssh/*`, or `*.aws/*`. Reads of those paths are policy-denied for `.ssh`, `.aws`, `id_rsa`, and `.npmrc`. Do not describe that edit gap as closed.
+- Edit hard-deny: `*.env*` (then `*.env.example` and `*.env.template` lift that policy deny only), `*.pem*`, `*.key*`, `*.jks*`, `*.keystore*`, `*.p8*`, `*.p12*`, `*.pfx*`, `*.mobileprovision*`, `*id_rsa*`, `*id_ed25519*`, `*.npmrc*`, `*secrets/*`, `*.ssh/*`, `*.aws/*`, `.opencode/*`, `opencode.json`, `AGENTS.md`.
 
 Each custom agent also repeats the secret **read** deny list in its own frontmatter, then allows `*.env.example` and `*.env.template`.
 

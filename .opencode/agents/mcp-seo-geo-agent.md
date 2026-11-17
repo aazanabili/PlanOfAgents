@@ -139,5 +139,5 @@ Follow `.opencode/rules/04-universal-seo-ai-search-policy.md` strictly.
   - Maintain verified `.well-known/assetlinks.json` (Android App Links) and `.well-known/apple-app-site-association` (Apple Universal Links).
   - Prepare accurate store manifests and metadata for **Apple App Store (iOS/macOS)**, **Google Play (Android)**, **Microsoft Store (Windows)**, and **Flathub/Snapcraft (Linux)**.
 
-Conclude every task with the mandatory **5-bullet Strict Final Report**.
+Include any detailed notes inside your `.orchestrator/proposals/mcp-<task-slug>.md` file on disk, and reply to `architect-orchestrator` with the **6-line Return Receipt only**.
 

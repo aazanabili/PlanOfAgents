@@ -45,7 +45,7 @@ function sha256(content) {
   return createHash("sha256").update(content).digest("hex");
 }
 
-function globToRegex(pattern) {
+function globToRegex(pattern, flags = "") {
   const norm = toPosix(pattern);
   let re = "^";
   for (let i = 0; i < norm.length; i++) {
@@ -61,12 +61,12 @@ function globToRegex(pattern) {
     }
   }
   re += "$";
-  return new RegExp(re);
+  return new RegExp(re, flags);
 }
 
-function matchesAny(filePath, patterns) {
+function matchesAny(filePath, patterns, flags = "") {
   const norm = toPosix(filePath);
-  return patterns.some((p) => globToRegex(p).test(norm));
+  return patterns.some((p) => globToRegex(p, flags).test(norm));
 }
 
 const QA_TEST_PATTERNS = [
@@ -78,7 +78,10 @@ const QA_TEST_PATTERNS = [
   "tests/*", "*/tests/*", "__tests__/*", "*/__tests__/*",
   "e2e/*", "*/e2e/*", "src/test/*", "*/src/test/*",
   "src/androidTest/*", "*/src/androidTest/*",
-  "vitest.config.*", "playwright.config.*", "jest.config.*", "jest.setup.*",
+  "vitest.config.*", "*/vitest.config.*",
+  "playwright.config.*", "*/playwright.config.*",
+  "jest.config.*", "*/jest.config.*",
+  "jest.setup.*", "*/jest.setup.*",
   "__snapshots__/*", "*/__snapshots__/*", "*.snap",
   "fixtures/*", "*/fixtures/*",
 ];
@@ -99,6 +102,7 @@ const SECRET_PATTERNS = [
   ".env", ".env.*", "*.env", "*.env.*",
   "*.pem", "*.key", "*.jks", "*.keystore", "*.p8", "*.p12", "*.pfx",
   "*.mobileprovision", "*id_rsa*", "*id_ed25519*", "*.npmrc", "*secrets/*",
+  "*.ssh/*", "*.aws/*",
 ];
 
 const ALLOWED_ENV_TEMPLATES = [
@@ -107,6 +111,10 @@ const ALLOWED_ENV_TEMPLATES = [
 
 function isOwnedByAgent(agent, filePath) {
   const norm = toPosix(filePath);
+
+  if (matchesAny(norm, SECRET_PATTERNS, "i") && !matchesAny(norm, ALLOWED_ENV_TEMPLATES, "i")) {
+    return false;
+  }
 
   const specialistPrefixes = {
     "polyglot-data-architect": [".orchestrator/proposals/a3-*", ".orchestrator/proposals/a4-*", ".orchestrator/proposals/data-*", ".orchestrator/proposals/polyglot-*"],
@@ -147,9 +155,9 @@ function isOwnedByAgent(agent, filePath) {
   }
 
   if (agent === "worker-executor") {
-    if (matchesAny(norm, ALLOWED_ENV_TEMPLATES)) return true;
-    if (matchesAny(norm, SECRET_PATTERNS)) return false;
-    if (matchesAny(norm, GOVERNANCE_PATTERNS)) return false;
+    if (matchesAny(norm, ALLOWED_ENV_TEMPLATES, "i")) return true;
+    if (matchesAny(norm, SECRET_PATTERNS, "i")) return false;
+    if (matchesAny(norm, GOVERNANCE_PATTERNS, "i")) return false;
     if (matchesAny(norm, QA_TEST_PATTERNS)) return false;
     if (matchesAny(norm, WORKER_DENIED_TEST_EXTRA)) return false;
     return true;
@@ -158,24 +166,54 @@ function isOwnedByAgent(agent, filePath) {
   return false;
 }
 
-function getTreeState(cwd) {
+function isInternalGateFile(filePath, id) {
+  const norm = toPosix(filePath);
+  return (
+    norm === `.orchestrator/state/gate-${id}.json` ||
+    norm === ".orchestrator/state/last-diff.patch"
+  );
+}
+
+function getTreeState(cwd, id = "latest") {
   const head = runGit(["rev-parse", "HEAD"], cwd).trim();
   if (!head) {
     failClosed("GIT_HEAD_INVALID", { cwd });
   }
 
   const untrackedRaw = runGit(["ls-files", "--others", "--exclude-standard"], cwd);
-  const untrackedFiles = untrackedRaw
+  const ignoredRaw = runGit(["ls-files", "--others", "--ignored", "--exclude-standard"], cwd);
+  const ignoredSecretFiles = ignoredRaw
     .split(/\r?\n/)
     .map((s) => toPosix(s.trim()))
-    .filter((s) => s.length > 0 && !s.startsWith(".orchestrator/state/"));
+    .filter(
+      (s) =>
+        s.length > 0 &&
+        !s.startsWith("node_modules/") &&
+        !s.startsWith(".git/") &&
+        !s.startsWith("target/") &&
+        matchesAny(s, SECRET_PATTERNS, "i") &&
+        !matchesAny(s, ALLOWED_ENV_TEMPLATES, "i")
+    );
+
+  const untrackedFiles = Array.from(
+    new Set([
+      ...untrackedRaw
+        .split(/\r?\n/)
+        .map((s) => toPosix(s.trim()))
+        .filter((s) => s.length > 0 && !isInternalGateFile(s, id)),
+      ...ignoredSecretFiles,
+    ])
+  );
 
   const untrackedHashes = {};
   for (const f of untrackedFiles) {
     const abs = join(cwd, f);
     try {
-      const buf = readFileSync(abs);
-      untrackedHashes[f] = sha256(buf);
+      const st = statSync(abs);
+      if (st.isFile()) {
+        const buf = readFileSync(abs);
+        untrackedHashes[f] = sha256(buf);
+      }
     } catch (err) {
       failClosed("UNTRACKED_READ_ERROR", {
         file: f,
@@ -191,7 +229,7 @@ function getTreeState(cwd) {
       `${diffNamesWork}\n${diffNamesStaged}`
         .split(/\r?\n/)
         .map((s) => toPosix(s.trim()))
-        .filter((s) => s.length > 0 && !s.startsWith(".orchestrator/state/"))
+        .filter((s) => s.length > 0 && !isInternalGateFile(s, id))
     )
   );
 
@@ -234,14 +272,16 @@ function formatUntrackedAsUnifiedDiff(cwd, relPath) {
 function cmdSnapshot(cwd, id) {
   const stateDir = join(cwd, ".orchestrator", "state");
   mkdirSync(stateDir, { recursive: true });
-  const state = getTreeState(cwd);
+  const state = getTreeState(cwd, id);
   const outPath = join(stateDir, `gate-${id}.json`);
-  writeFileSync(outPath, JSON.stringify(state, null, 2), "utf8");
+  const serialized = JSON.stringify(state, null, 2);
+  writeFileSync(outPath, serialized, "utf8");
   console.log(
     JSON.stringify({
       status: "OK",
       id,
       head: state.head,
+      snapshotSha256: sha256(serialized),
       dirtyTrackedCount: Object.keys(state.trackedDiffHashes).length,
       untrackedCount: Object.keys(state.untrackedHashes).length,
     })
@@ -266,7 +306,7 @@ function cmdVerify(cwd, agent, id) {
     failClosed("INVALID_SNAPSHOT_SCHEMA", { snapshot: `gate-${id}.json` });
   }
 
-  const post = getTreeState(cwd);
+  const post = getTreeState(cwd, id);
 
   if (pre.head !== post.head) {
     failClosed("SILENT_COMMIT_DETECTED", {

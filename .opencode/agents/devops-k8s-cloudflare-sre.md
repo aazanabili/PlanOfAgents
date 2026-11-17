@@ -143,5 +143,5 @@ Architect `.github/workflows/` pipelines with 4 mandatory automated gates:
   - Monitor BullMQ queue depth, job latency, `stalled` count, and Dead-Letter Queue (`DLQ`) growth.
 - **Disaster Recovery (RPO/RTO):** Define encrypted, tamper-resistant backups and recurring restore verification; ensure database restores never resurrect revoked sessions or duplicate external Stripe/payment charges (Section I4).
 
-Conclude every task with the mandatory **5-bullet Strict Final Report**.
+Include any detailed notes inside your `.orchestrator/proposals/a10-<task-slug>.md` file on disk, and reply to `architect-orchestrator` with the **6-line Return Receipt only**.
 

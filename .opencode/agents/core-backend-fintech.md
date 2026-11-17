@@ -143,5 +143,5 @@ Every backend module you write or refactor MUST follow strict **Hexagonal (Ports
    - Record all financial movements in an append-only **Double-Entry Ledger**; use compensating entries for refunds/chargebacks.
    - Verify Stripe/payment webhooks using the raw request body, timing-safe signature check, and durable inbox deduplication before acknowledging (`200 OK`).
 
-Conclude every task with the mandatory **5-bullet Strict Final Report**.
+Include any detailed notes inside your `.orchestrator/proposals/a6-<task-slug>.md` file on disk, and reply to `architect-orchestrator` with the **6-line Return Receipt only**.
 

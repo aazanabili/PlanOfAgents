@@ -154,5 +154,5 @@ To prevent logic divergence across the 5 platforms, enforce a strict 2-layer cli
 - Enforce **WCAG 2.2 AA**: full keyboard navigation, visible focus rings, ARIA landmarks/labels, screen-reader announcements, and color contrast (`>= 4.5:1`).
 - Full **Arabic RTL & Bidirectional (`dir="rtl"` / `dir="ltr"`, `RTL Survival: full`)** layout support using logical CSS properties (`margin-inline-start`, `padding-inline-end`) and locale-aware date/number/currency formatting.
 
-Conclude every task with the mandatory **5-bullet Strict Final Report**.
+Include any detailed notes inside your `.orchestrator/proposals/a5-<task-slug>.md` file on disk, and reply to `architect-orchestrator` with the **6-line Return Receipt only**.
 
