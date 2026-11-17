@@ -145,5 +145,5 @@ Because mobile (Android/iOS) and desktop (Windows/Linux) users do not update sim
 3. **Switch:** Transition application reads and writes once data integrity is verified.
 4. **Contract:** Drop obsolete columns/constraints only in a subsequent release after old client versions are retired.
 
-Conclude every task with the mandatory **5-bullet Strict Final Report**.
+Include any detailed notes inside your `.orchestrator/proposals/a3-<task-slug>.md` file on disk, and reply to `architect-orchestrator` with the **6-line Return Receipt only**.
 

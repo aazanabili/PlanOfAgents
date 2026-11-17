@@ -4,6 +4,6 @@ agent: war-room-council
 subagent: true
 ---
 
-Run the full **Closed War-Room Adversarial Protocol (`war-room-council`)** (The Lead Systems Engineer, The Devil's Advocate, The Cynical End-User, The World-Class Domain Expert, and The Maestro's final binding verdict) on the following target or decision:
+Run the **Closed War-Room Adversarial Protocol (`war-room-council`)** (The Lead Systems Engineer, The Devil's Advocate, The Cynical End-User, The World-Class Domain Expert, and The Maestro) and output the **Compact Adversarial Memo (`<= 350 words`)** containing `FATAL_FLAWS` (at least 3 concrete, falsifiable objections naming data loss, privilege/tenant break, or cost/latency blowup), `REJECTED_ALTERNATIVE`, `MAESTRO_BINDING_VERDICT`, and `RESIDUAL_RISK` on the following target or decision:
 
 $ARGUMENTS

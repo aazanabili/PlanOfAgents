@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * OpenCode Autonomous Software Factory — Deterministic Gate, Router & Repo Map
- * Zero external dependencies. Works identically on Windows, Linux, and macOS.
+ * Zero external dependencies. Fail-closed on Git or filesystem errors.
  *
  * Subcommands:
  *   node .opencode/scripts/factory-gate.mjs snapshot [--dir <path>] [--id <id>]
@@ -13,10 +13,15 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { join, posix, relative, resolve } from "node:path";
+import { join, resolve } from "node:path";
 
 function toPosix(p) {
   return p.replace(/\\/g, "/").replace(/^\.\//, "");
+}
+
+function failClosed(reason, details = {}) {
+  console.log(JSON.stringify({ status: "REJECT", reason, ...details }));
+  process.exit(1);
 }
 
 function runGit(args, cwd) {
@@ -28,12 +33,16 @@ function runGit(args, cwd) {
       maxBuffer: 32 * 1024 * 1024,
     });
   } catch (err) {
-    return "";
+    failClosed("GIT_EXECUTION_ERROR", {
+      gitArgs: args,
+      cwd,
+      message: err instanceof Error ? err.message : String(err),
+    });
   }
 }
 
 function sha256(content) {
-  return createHash("sha256").update(content, "utf8").digest("hex");
+  return createHash("sha256").update(content).digest("hex");
 }
 
 function globToRegex(pattern) {
@@ -151,11 +160,29 @@ function isOwnedByAgent(agent, filePath) {
 
 function getTreeState(cwd) {
   const head = runGit(["rev-parse", "HEAD"], cwd).trim();
+  if (!head) {
+    failClosed("GIT_HEAD_INVALID", { cwd });
+  }
+
   const untrackedRaw = runGit(["ls-files", "--others", "--exclude-standard"], cwd);
-  const untracked = untrackedRaw
+  const untrackedFiles = untrackedRaw
     .split(/\r?\n/)
     .map((s) => toPosix(s.trim()))
     .filter((s) => s.length > 0 && !s.startsWith(".orchestrator/state/"));
+
+  const untrackedHashes = {};
+  for (const f of untrackedFiles) {
+    const abs = join(cwd, f);
+    try {
+      const buf = readFileSync(abs);
+      untrackedHashes[f] = sha256(buf);
+    } catch (err) {
+      failClosed("UNTRACKED_READ_ERROR", {
+        file: f,
+        message: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
 
   const diffNamesWork = runGit(["diff", "--name-only", "HEAD"], cwd);
   const diffNamesStaged = runGit(["diff", "--cached", "--name-only", "HEAD"], cwd);
@@ -175,7 +202,33 @@ function getTreeState(cwd) {
     trackedDiffHashes[f] = sha256(`${patchWork}\n---STAGED---\n${patchStaged}`);
   }
 
-  return { head, untracked, trackedDiffHashes, timestamp: new Date().toISOString() };
+  return {
+    head,
+    untrackedHashes,
+    trackedDiffHashes,
+    timestamp: new Date().toISOString(),
+  };
+}
+
+function formatUntrackedAsUnifiedDiff(cwd, relPath) {
+  const abs = join(cwd, relPath);
+  if (!existsSync(abs)) return "";
+  try {
+    const content = readFileSync(abs, "utf8");
+    const lines = content.split(/\r?\n/);
+    const body = lines.map((l) => `+${l}`).join("\n");
+    return [
+      `diff --git a/${relPath} b/${relPath}`,
+      `new file mode 100644`,
+      `--- /dev/null`,
+      `+++ b/${relPath}`,
+      `@@ -0,0 +1,${lines.length} @@`,
+      body,
+      "",
+    ].join("\n");
+  } catch {
+    return "";
+  }
 }
 
 function cmdSnapshot(cwd, id) {
@@ -190,7 +243,7 @@ function cmdSnapshot(cwd, id) {
       id,
       head: state.head,
       dirtyTrackedCount: Object.keys(state.trackedDiffHashes).length,
-      untrackedCount: state.untracked.length,
+      untrackedCount: Object.keys(state.untrackedHashes).length,
     })
   );
 }
@@ -199,29 +252,33 @@ function cmdVerify(cwd, agent, id) {
   const stateDir = join(cwd, ".orchestrator", "state");
   const snapPath = join(stateDir, `gate-${id}.json`);
   if (!existsSync(snapPath)) {
-    console.log(JSON.stringify({ status: "REJECT", reason: `Missing snapshot gate-${id}.json` }));
-    process.exit(1);
+    failClosed("MISSING_SNAPSHOT", { snapshot: `gate-${id}.json` });
   }
 
-  const pre = JSON.parse(readFileSync(snapPath, "utf8"));
+  let pre;
+  try {
+    pre = JSON.parse(readFileSync(snapPath, "utf8"));
+  } catch (err) {
+    failClosed("CORRUPT_SNAPSHOT", { snapshot: `gate-${id}.json` });
+  }
+
+  if (!pre || typeof pre.head !== "string" || !pre.trackedDiffHashes || !pre.untrackedHashes) {
+    failClosed("INVALID_SNAPSHOT_SCHEMA", { snapshot: `gate-${id}.json` });
+  }
+
   const post = getTreeState(cwd);
 
   if (pre.head !== post.head) {
-    console.log(
-      JSON.stringify({
-        status: "REJECT",
-        agent,
-        reason: "SILENT_COMMIT_DETECTED",
-        preHead: pre.head,
-        postHead: post.head,
-      })
-    );
-    process.exit(1);
+    failClosed("SILENT_COMMIT_DETECTED", {
+      agent,
+      preHead: pre.head,
+      postHead: post.head,
+    });
   }
 
   const deltaSet = new Set();
 
-  // 1. Tracked files whose diff hunk changed or is new
+  // 1. Tracked files whose diff hunk changed or is newly modified/staged
   for (const [file, postHash] of Object.entries(post.trackedDiffHashes)) {
     if (pre.trackedDiffHashes[file] !== postHash) {
       deltaSet.add(file);
@@ -233,10 +290,15 @@ function cmdVerify(cwd, agent, id) {
       deltaSet.add(file);
     }
   }
-  // 3. New untracked files not present in PRE_UNTRACKED
-  const preUntrackedSet = new Set(pre.untracked);
-  for (const file of post.untracked) {
-    if (!preUntrackedSet.has(file)) {
+  // 3. Untracked files that are newly created OR whose content SHA-256 changed from pre-turn
+  for (const [file, postHash] of Object.entries(post.untrackedHashes)) {
+    if (pre.untrackedHashes[file] !== postHash) {
+      deltaSet.add(file);
+    }
+  }
+  // 4. Pre-existing untracked files that were deleted/moved during the turn
+  for (const file of Object.keys(pre.untrackedHashes)) {
+    if (!(file in post.untrackedHashes)) {
       deltaSet.add(file);
     }
   }
@@ -248,32 +310,35 @@ function cmdVerify(cwd, agent, id) {
     mkdirSync(stateDir, { recursive: true });
     const patchChunks = [];
     for (const f of delta) {
-      const p = runGit(["diff", "HEAD", "--", f], cwd);
-      if (p) patchChunks.push(p);
+      if (f in post.untrackedHashes) {
+        const uPatch = formatUntrackedAsUnifiedDiff(cwd, f);
+        if (uPatch) patchChunks.push(uPatch);
+      } else {
+        const p = runGit(["diff", "HEAD", "--", f], cwd);
+        if (p) patchChunks.push(p);
+      }
     }
     writeFileSync(join(stateDir, "last-diff.patch"), patchChunks.join("\n"), "utf8");
   }
 
   if (violations.length > 0) {
-    const postUntrackedSet = new Set(post.untracked);
-    console.log(
-      JSON.stringify({
-        status: "REJECT",
-        agent,
-        reason: "OWNERSHIP_VIOLATION",
-        delta,
-        violations,
-        untrackedViolations: violations.filter((f) => postUntrackedSet.has(f)),
-        trackedViolations: violations.filter((f) => !postUntrackedSet.has(f)),
-      })
-    );
-    process.exit(1);
+    failClosed("OWNERSHIP_VIOLATION", {
+      agent,
+      delta,
+      violations,
+      untrackedViolations: violations.filter((f) => f in post.untrackedHashes),
+      trackedViolations: violations.filter((f) => !(f in post.untrackedHashes)),
+    });
   }
 
   console.log(JSON.stringify({ status: "PASS", agent, delta, violations: [] }));
 }
 
 function cmdRoute(cwd, files) {
+  if (!files || files.length === 0) {
+    failClosed("NO_FILES_PROVIDED_FOR_ROUTING");
+  }
+
   const normFiles = files.map((f) => toPosix(f));
   const specialists = new Set();
   let riskNum = 0; // 0..4
@@ -281,12 +346,14 @@ function cmdRoute(cwd, files) {
   let warRoomRequired = false;
   const reasons = [];
 
-  const SINK_REGEX = /(dangerouslySetInnerHTML|innerHTML|outerHTML|v-html|\{@html|eval\s*\(|new\s+Function\s*\(|shell\.openExternal|executeJavaScript)/;
+  const UI_SINK_REGEX =
+    /(dangerouslySetInnerHTML|innerHTML|outerHTML|v-html|\{@html|eval\s*\(|new\s+Function\s*\(|shell\.openExternal|executeJavaScript)/;
+  const FINTECH_AUTH_CONTENT_REGEX =
+    /\b(BigInt|Decimal|MinorUnits|ledger|stripe|payment|invoice|refund|payout|wallet|balance|orderTotal|calculateTotal|tax|discount|Argon2|jwt|verifyToken|tenant_id|current_tenant_id|SELECT\s+.*\s+FOR\s+UPDATE|Serializable|idempotency|fencingToken)\b/i;
 
   for (const f of normFiles) {
     const lower = f.toLowerCase();
 
-    // Docs / comments only check
     const isDoc =
       lower.endsWith(".md") ||
       lower.startsWith("docs/") ||
@@ -311,7 +378,7 @@ function cmdRoute(cwd, files) {
 
     // Data & Shared Contracts triggers
     if (
-      /(^|\/)(shared-contracts|contracts|schemas?|prisma|drizzle|redis|bullmq|vector|qdrant|milvus|pgvector|openapi|graphql|proto)(\/|\.|$)/.test(
+      /(^|\/)(shared-contracts|contracts|schemas?|prisma|drizzle|redis|bullmq|vector|qdrant|milvus|pgvector|openapi|graphql|proto|outbox|sync)(\/|\.|-|_|$)/.test(
         lower
       )
     ) {
@@ -320,16 +387,34 @@ function cmdRoute(cwd, files) {
       reasons.push(`Contract/Data path (${f}) -> polyglot-data-architect`);
     }
 
-    // Tier 3 FinTech, Auth, Tenancy, Crypto & Concurrency triggers
+    // Tier 3 FinTech, Commerce, Pricing, Auth, Tenancy, Crypto & Concurrency triggers
     if (
-      /(^|\/|_|-)(auth|authn|authz|rbac|abac|permission|session|jwt|oauth|passkey|mfa|crypto|secret|key|Vault|billing|stripe|payment|ledger|wallet|money|invoice|payout|refund|tenant|rls|idempotenc|lock|fencing|webhook)s?(\/|_|-|\.|$)/i.test(
+      /(^|\/|_|-)(auth|authn|authz|rbac|abac|permission|privilege|role|acl|guard|policy|session|jwt|oauth|passkey|mfa|otp|totp|crypto|cipher|secret|key|vault|billing|stripe|payment|ledger|wallet|money|currency|price|pricing|total|order|cart|checkout|tax|discount|coupon|voucher|subscription|credit|debit|balance|transfer|deposit|withdraw|escrow|settlement|commission|fee|invoice|payout|refund|chargeback|tenant|rls|idempotenc|lock|mutex|fencing|webhook)s?(\/|_|-|\.|$)/i.test(
         f
       )
     ) {
       riskNum = Math.max(riskNum, 3);
       specialists.add("core-backend-fintech");
       secopsRequired = true;
-      reasons.push(`Auth/FinTech/Tenancy/Concurrency path (${f}) -> Tier 3 + core-backend-fintech + secops`);
+      reasons.push(
+        `FinTech/Commerce/Auth/Tenancy/Concurrency path (${f}) -> Tier 3 + core-backend-fintech + secops`
+      );
+    }
+
+    // Core Hexagonal Domain / Application layer always consults core-backend-fintech
+    if (/(^|\/)(domain|application)(\/|$)/.test(lower)) {
+      riskNum = Math.max(riskNum, 2);
+      specialists.add("core-backend-fintech");
+      reasons.push(`Core Hexagonal domain/application path (${f}) -> core-backend-fintech`);
+    }
+
+    // Standard Backend / API / Server / Worker triggers (Tier 2 floor)
+    if (
+      /(^|\/)(server|backend|api|controllers|routes|services|workers|jobs|queues|middleware)(\/|$)/.test(
+        lower
+      )
+    ) {
+      riskNum = Math.max(riskNum, 2);
     }
 
     // Native Bridges & Desktop/Mobile IPC triggers (Tier 3)
@@ -356,15 +441,6 @@ function cmdRoute(cwd, files) {
       specialists.add("cross-platform-ui");
     }
 
-    // Standard Backend / API / Domain triggers (Tier 2 floor)
-    if (
-      /(^|\/)(domain|application|server|backend|api|controllers|routes|services|workers|jobs|queues)(\/|$)/.test(
-        lower
-      )
-    ) {
-      riskNum = Math.max(riskNum, 2);
-    }
-
     // MCP / SEO / GEO / ASO triggers
     if (
       /(^|\/)(mcp|webmcp|seo|geo|aso|fastlane)(\/|\.|$)/.test(lower) ||
@@ -387,17 +463,25 @@ function cmdRoute(cwd, files) {
       reasons.push(`Infra/CI/Container path (${f}) -> devops-k8s-cloudflare-sre`);
     }
 
-    // Inspect file content (if exists) for dangerous UI/execution sinks
+    // Inspect file content (if exists on disk) for sinks or financial/auth/tenancy identifiers
     const absPath = join(cwd, f);
     if (existsSync(absPath)) {
       try {
         const st = statSync(absPath);
         if (st.isFile() && st.size < 512 * 1024) {
           const content = readFileSync(absPath, "utf8");
-          if (SINK_REGEX.test(content)) {
+          if (UI_SINK_REGEX.test(content)) {
             secopsRequired = true;
             riskNum = Math.max(riskNum, 2);
             reasons.push(`Untrusted input/execution sink detected in ${f} -> secopsRequired`);
+          }
+          if (FINTECH_AUTH_CONTENT_REGEX.test(content)) {
+            secopsRequired = true;
+            riskNum = Math.max(riskNum, 3);
+            specialists.add("core-backend-fintech");
+            reasons.push(
+              `Financial/Auth/Tenancy/Concurrency symbols detected in ${f} -> Tier 3 + core-backend-fintech + secops`
+            );
           }
         }
       } catch {}
@@ -421,6 +505,7 @@ function cmdRoute(cwd, files) {
       warRoomRequired,
       parallelQaSecopsAllowed: riskNum <= 2,
       singleSessionWorkerAllowed: riskNum <= 2,
+      note: "Mechanical path/content floor only; orchestrator MUST elevate tier/specialists if business semantics touch money, auth, tenancy, or concurrency under neutral filenames.",
       reasons,
     })
   );
@@ -502,7 +587,6 @@ function cmdMap(cwd) {
   console.log(JSON.stringify({ status: "OK", path: ".orchestrator/REPO_MAP.md", entries: topEntries.length }));
 }
 
-// CLI Dispatcher
 const args = process.argv.slice(2);
 const sub = args[0];
 let cwd = process.cwd();
@@ -524,8 +608,7 @@ if (sub === "snapshot") {
 } else if (sub === "verify") {
   const agent = rest[0];
   if (!agent) {
-    console.error("Usage: factory-gate.mjs verify <agent-id>");
-    process.exit(1);
+    failClosed("MISSING_AGENT_ID");
   }
   cmdVerify(cwd, agent, id);
 } else if (sub === "route") {
@@ -533,6 +616,5 @@ if (sub === "snapshot") {
 } else if (sub === "map") {
   cmdMap(cwd);
 } else {
-  console.error("Usage: factory-gate.mjs <snapshot|verify|route|map> [options]");
-  process.exit(1);
+  failClosed("UNKNOWN_SUBCOMMAND", { subcommand: sub });
 }

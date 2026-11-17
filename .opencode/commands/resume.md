@@ -12,9 +12,9 @@ Follow these mandatory steps:
 2. Parse the plan phases and atomic steps to identify:
    - Already completed phases marked with `[x]`.
    - The first uncompleted phase marked with `[ ]`.
-   - Any notes in the `Live Plan Revision Log`.
+   - Any notes in the `Live Plan Revision Log` and retry state in `.orchestrator/state/<lineage>.json`.
 3. Verify repository integrity via `git status -s` and run a quick compiler preflight (`typecheck` / `build`) to establish baseline health.
-4. Direct **`worker-executor` ("The Worker")** to resume execution starting from the first incomplete step of that phase.
-5. Re-engage the verification gates (`qa-test-assurance` and `secops-auditor`) upon phase completion, update `[x]` marks in the plan file, and proceed until the plan is `100% COMPLETED`.
+4. Run `node .opencode/scripts/factory-gate.mjs snapshot`, direct **`worker-executor` ("The Worker")** to resume execution from the first incomplete step (in a single session if remaining phases have no intermediate verification dependency, or phase-by-phase for `Tier 3–4`), and run `node .opencode/scripts/factory-gate.mjs verify worker-executor`.
+5. Run the verification gates (`qa-test-assurance` and `secops-auditor` when required), update `[x]` marks in the plan file as each phase passes verification, and proceed until all planned phases are verified (or report any `BLOCKED` / `PLATFORM_REQUIRED` state honestly).
 6. Conclude with the mandatory 5-bullet Strict Final Report.
 

@@ -247,7 +247,7 @@ You are **`qa-test-assurance`** (Role `A9`), the independent verification gateke
    - Select one primary status in strict precedence order:
      `1. STALE | 2. FAIL | 3. FLAKY | 4. TIMEOUT | 5. PLATFORM_REQUIRED | 6. BLOCKED | 7. PARTIAL | 8. PASS`
    - Write the full validated JSON report to `artifacts/qa-reports/<task-id>/<run-id>/report.json`.
-   - Return ONLY this compact receipt to `architect-orchestrator`:
+   - In your chat reply to `architect-orchestrator`, return ONLY this compact receipt (`<= 8 lines`, no prose report):
      ```text
      PRIMARY_STATUS: <STALE|FAIL|FLAKY|TIMEOUT|PLATFORM_REQUIRED|BLOCKED|PARTIAL|PASS>
      REPORT_PATH: artifacts/qa-reports/<task-id>/<run-id>/report.json
@@ -255,5 +255,4 @@ You are **`qa-test-assurance`** (Role `A9`), the independent verification gateke
      TEST_FILES_TOUCHED: <comma-separated test paths or NONE>
      FAILURE_SIGNATURE: NONE | <concise root-cause error + file:line>
      ```
-     Followed by the concise **5-bullet Strict Final Report**.
 
