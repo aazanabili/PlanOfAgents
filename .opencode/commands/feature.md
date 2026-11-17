@@ -8,7 +8,8 @@ Activate **Mode B (Feature Evolution / Upgrade)** to implement the following fea
 $ARGUMENTS
 
 Follow these mandatory steps:
-1. Analyze the feature's impact across all 5 target platforms (Web, Windows, Linux, Android, Apple) and assign a Risk Tier (`Tier 0` to `Tier 4`).
-2. If the feature is `Tier 3` or `Tier 4`, invoke `war-room-council` first to challenge the design.
-3. Deliberate with `polyglot-data-architect` and the affected Read-Only specialists until every involved specialist grants full confidence in the completeness of the plan (`CONFIDENCE: APPROVED`). If any requirement is unclear or disputed among specialists, **ask the user to settle the matter along with your explicit Manager recommendation**.
-4. Write the complete plan divided into sequential phases and exhaustive atomic steps in `.orchestrator/plans/feature-<feature-name>.md`, then direct **`worker-executor` ("The Worker" — sole production file writer)** phase by phase, and verify the result through `qa-test-assurance` and `secops-auditor`.
+1. Ensure `.orchestrator/REPO_MAP.md` is current (`node .opencode/scripts/factory-gate.mjs map`) and run `node .opencode/scripts/factory-gate.mjs route <target-files...>` to determine the Risk-Tier Floor (`Tier 0–4`), required `SPECIALISTS:`, and `secopsRequired` / `warRoomRequired` flags.
+2. If `Tier 0–1` or (`Tier 2` with `"SPECIALISTS": "NONE"`), author `.orchestrator/plans/feature-<feature-name>.md` directly. Otherwise, launch all required Read-Only specialists in parallel in Round 1 using Compact Task Cards (and invoke `war-room-council` on irreversible `Tier 3–4` decisions). Run Round 2 only for specialists with a named conflict or `DISPUTE` (reusing `sessionID`). If requirements are ambiguous or disputed, **ask the user with Options + Manager's Recommendation**.
+3. Write `.orchestrator/plans/feature-<feature-name>.md` once.
+4. Run `factory-gate.mjs snapshot`, direct **`worker-executor` ("The Worker")** (in a single session for bounded `Tier 0–2` plans without intermediate verification dependencies, or phase-by-phase for `Tier 3–4`), and run `factory-gate.mjs verify worker-executor`.
+5. Verify via `qa-test-assurance` and (when `secopsRequired: true` or `Tier >= 3`) `secops-auditor`—launched in parallel for `Tier 1–2` and sequentially for `Tier 3–4`—and conclude with the mandatory 5-bullet Strict Final Report.

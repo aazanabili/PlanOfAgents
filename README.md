@@ -10,12 +10,14 @@ Simply copy **`opencode.json`**, **`AGENTS.md`**, and the **`.opencode/`** folde
 
 ```text
 <Your-Project-Root>/
-├── opencode.json                        # default_agent, instructions 01+02, policies, global permissions, built-in agent overrides
-├── AGENTS.md                            # Project Constitution & Non-Compactable Policy Packet (v3.0)
-└── .opencode/                           # Hidden OpenCode project folder containing all agents, skills, commands, and rules
+├── opencode.json                        # default_agent, instructions: [], policies, global permissions, built-in agent overrides
+├── AGENTS.md                            # Project Constitution, Three Ledgers & Non-Compactable Policy Packet (v3.1 Lean)
+└── .opencode/                           # Hidden OpenCode project folder containing scripts, agents, skills, commands, and rules
+    ├── scripts/
+    │   └── factory-gate.mjs                 # Deterministic Git Delta Gate (snapshot/verify), File Router (route), and Repo Map (map)
     ├── rules/
-    │   ├── 01-clean-code-policy.md          # Clean Code & Hexagonal Architecture Policy (sections 0–22, including the 7-day dependency cooldown)
-    │   ├── 02-cross-platform-security-policy.md # Cross-Platform Security Policy (Web, API, Win, Linux, Android, Apple)
+    │   ├── 01-clean-code-policy.md          # Clean Code & Hexagonal Architecture Policy (compiled into Worker & SecOps bodies)
+    │   ├── 02-cross-platform-security-policy.md # Cross-Platform Security Policy (compiled into Worker & SecOps bodies)
     │   ├── 03-functional-test-assurance-policy.md # Isolated Functional QA Policy (15 Sections + JSON Schema 1.0 + 8 States)
     │   └── 04-universal-seo-ai-search-policy.md # Universal SEO, AI Search (GEO), MCP/WebMCP & App Store (ASO) Policy
     ├── agents/                          # 10 Custom Factory Agents (Alongside OpenCode's 4 Built-In Default Agents)
@@ -139,7 +141,7 @@ Composition order for this package:
 3. Agent rules, appended last: frontmatter in `.opencode/agents/*.md` for the 10 factory agents, and `agents.<id>.permissions` in `opencode.json` for the 4 built-ins. A later agent `allow` overrides an earlier global permission `deny`.
 4. Top-level `policies` (`tool.use`) hard-deny after that. A later policy `allow` only lifts an earlier policy `deny`. It does not grant access by itself. An agent `allow` cannot override a policy `deny`.
 
-`opencode.json` `instructions` loads only `.opencode/rules/01-clean-code-policy.md` and `.opencode/rules/02-cross-platform-security-policy.md` for every agent, after `AGENTS.md`. Rule `03` is cited in the body of `qa-test-assurance.md`, not in `instructions`. Rule `04` is cited in the body of `mcp-seo-geo-agent.md`, not in `instructions`.
+`opencode.json` sets `"instructions": []` so `@explore`, `@general`, `war-room-council`, and `architect-orchestrator` do not pay a 45 KB static token tax on every turn. Instead, universal architectural, financial, Redis, migration, and security invariants live in `AGENTS.md` (v3.1 Lean), while the detailed enforcement clauses of `.opencode/rules/01-clean-code-policy.md` and `.opencode/rules/02-cross-platform-security-policy.md` are compiled directly into the prompt bodies of `worker-executor.md` and `secops-auditor.md` (and domain slices into each specialist's prompt body). Rule `03` is cited in `qa-test-assurance.md`, and Rule `04` in `mcp-seo-geo-agent.md`.
 
 `default_agent` is `architect-orchestrator`. No top-level `model` is set. Built-in agents have no `model` key in this package.
 
@@ -182,38 +184,34 @@ QA permission allowlist, which `worker-executor` denies as a matching set: `*.te
 
 `build` and `plan` are not inside the Single-Writer flow. Switching to `build` with `Tab` is an explicit escape hatch. It does not lift policy denies on factory governance files or secrets.
 
-### 3.2 The Ironclad Git State Acceptance Gate & Safe Worktree Promotion Protocol
+### 3.2 The Three Ledgers, Scripted Git Delta Gate (`factory-gate.mjs`) & Safe Worktree Protocol
 
-This gate is a **process rule** in `architect-orchestrator.md` and `AGENTS.md`. It is not an OpenCode permission and it does not replace the `policies` shell denies in section 3.0. `architect-orchestrator` is instructed to run it before and after every subagent turn:
-1. **Pre-Turn Baseline Snapshot:** Records `PRE_HEAD=$(git rev-parse HEAD)`, `PRE_PATCH=$(git diff HEAD)`, and `PRE_UNTRACKED=$(git ls-files --others --exclude-standard)`.
-2. **Subagent Execution (Main Workspace or Worktree):**
-   - Subagent performs its bounded task.
-   - **Parallel Worktree Isolation & Safe Promotion Protocol:** When running concurrent specialist research or experiments, create an isolated worktree:
-     `git worktree add .worktrees/<task>-<agent> HEAD`
-     Record baseline worktree commit: `PRE_WT_HEAD=$(git -C .worktrees/<task>-<agent> rev-parse HEAD)`.
-     Explicitly command the subagent to change directory (`cd .worktrees/<task>-<agent>`) before running commands.
-     Post-turn verification inside worktree:
-     - **Silent Commit Check:** Confirm `git -C .worktrees/<task>-<agent> rev-parse HEAD == PRE_WT_HEAD`. Any silent commit rejects the phase immediately.
-     - **Inspect Both Trees:** Verify both the worktree and the main repository to ensure zero leaked side-effects.
-     - **Calculate Worktree Delta:** Compute diff hunks in `git -C .worktrees/<task>-<agent> diff HEAD` against its baseline, plus new untracked files in the worktree.
-     - **Ownership Evaluation:** Confirm that modified files match `.orchestrator/proposals/<prefix>-*` only.
-     - **Safe Promotion:** Copy accepted proposal files from `.worktrees/<task>-<agent>/.orchestrator/proposals/<prefix>-*` into the main workspace `.orchestrator/proposals/`.
-     - **Clean Heavy Build Artifacts:** Purge heavy local build directories (`CARGO_TARGET_DIR`/`target/`, `.gradle/`, `build/`, `node_modules/`).
-     - **Process Exit Verification:** Verify no active descendant processes remain.
-     - **Safe Worktree Removal:** Remove the worktree using `git worktree remove .worktrees/<task>-<agent>` (without `--force`). If Git rejects removal due to untracked remnants, halt and display the remnants to the user rather than forcing deletion.
-3. **Post-Turn Verification (Content Delta Calculation):**
-   - **Silent Commit Detection:** Confirms `POST_HEAD == PRE_HEAD`. Any silent commit rejects the phase immediately.
-   - **Content-Based Delta Calculation:** Computes `DELTA_CHANGES` = every file path whose diff hunk in `git diff HEAD` changed from `PRE_PATCH` (including pre-dirty files whose content changed or was wiped), plus any path in `git ls-files --others --exclude-standard` not present in `PRE_UNTRACKED`. A pre-existing modified or untracked file is ignored by the gate ONLY if its diff hunk remains completely unchanged; any modification to its content during the turn immediately pulls it into `DELTA_CHANGES` and subjects it to ownership validation.
-   - **Ownership Evaluation:** Validates `DELTA_CHANGES` strictly against the Acceptance Gate Ownership Matrix:
-     - Specialists: `.orchestrator/proposals/<prefix>-*` only.
-     - Worker: Production code and `.env.example`/`.env.template` only (zero tests, zero governance).
-     - QA: Test files (`tests/*`, `*/tests/*`, `src/test/*`, `*.test.*`) and `artifacts/qa-reports/*`.
-     - SecOps: `SECURITY_EVIDENCE_MATRIX.md` and `artifacts/secops-reports/*`.
-     - Orchestrator: Plans (`.orchestrator/plans/*`), governance (`ARCHITECTURE_LOCK.md`, `STACK_AND_PATTERNS_MATRIX.md`, `DATA_TOPOLOGY.md`, `DESIGN.md`, `PRODUCT.md`), and ADRs (`docs/adr/*`, `docs/handover.md`).
-     - War-room, `@explore`, and `@general`: **None** (zero file modifications). The orchestrator prompt names all three.
-   - Any unowned modification in `DELTA_CHANGES` halts the phase. Untracked unexpected files are purged by name; modified tracked files are presented to the user for decision. The prompt forbids blind `git checkout` or `git reset` of those tracked files.
-    - **Permission vs gate mismatch:** This matrix is the text in `architect-orchestrator.md` and `AGENTS.md`. It is narrower than QA's OpenCode allowlist. A write that permissions allow but this matrix does not name (`*.spec.*`, `e2e/*`, `__tests__/*`, `src/androidTest/*`, `*_test.go`, `test_*.py`, `conftest.py`, `*Tests.swift`, Vitest/Playwright/Jest configs, snapshots, `fixtures/*`) is still an ownership failure under the orchestrator prompt. The orchestrator's edit allowlist is `.orchestrator/*`, which is wider than this matrix's `.orchestrator/plans/*` line. Repair counters live at `.orchestrator/state/<lineage>.json` and are written by the orchestrator, not as a subagent delta.
-4. **Honest Scope & Escape Hatch:** The gate validates tracked repository changes and prevents silent commits; it does not sandbox the shell process or uncommitted gitignored files. Zero production secrets in development environments is a strict prerequisite. Switching to built-in `build` with `Tab` leaves the Single-Writer flow. `build` still cannot edit `.opencode/*`, `opencode.json`, `AGENTS.md`, or the secret patterns, because those denies are global permissions and policies.
+To eliminate redundant token billing and parent context bloat while keeping 100% of quality and security gates, `AGENTS.md` and `architect-orchestrator.md` enforce **Three Ledgers** backed by `.opencode/scripts/factory-gate.mjs`:
+
+1. **The Context Ledger (Pointer-Only IPC):**
+   - `node .opencode/scripts/factory-gate.mjs map` generates `.orchestrator/REPO_MAP.md` from workspace manifests.
+   - `architect-orchestrator` dispatches subagents with a **Compact Task Card (`<= 10 lines`)** pointing to `.orchestrator/REPO_MAP.md` and target files on disk—never pasting policies, plans, or proposals into prompts.
+   - Subagents write full proposals/reports to disk (`.orchestrator/proposals/<prefix>-*.md` or `artifacts/*`) and return a **Strict Receipt (`<= 8 lines`)** (`CONFIDENCE`, `ARTIFACT`, `OWNED_PATHS`, `CONTRACTS_CHANGED`, `CONFLICTS`, `OPEN_QUESTIONS`).
+2. **The Decision Ledger (Mechanical Floor, Model Ceiling):**
+   - `node .opencode/scripts/factory-gate.mjs route <files...>` computes the mandatory **Risk-Tier Floor (`Tier 0–4`)**, **`SPECIALISTS:`**, `secopsRequired`, and `warRoomRequired`.
+   - **Direct-to-Plan (`SPECIALISTS: NONE`):** In `Tier 0–1`, and in `Tier 2` when the script returns `"SPECIALISTS": "NONE"` (`directPlanAllowed: true`), `architect-orchestrator` (`Pro`) authors `.orchestrator/plans/<name>.md` directly and invokes `worker-executor`.
+   - **Parallel Round 1 & Conditional Round 2:** When `SPECIALISTS` is non-empty, specialists run in parallel in the main workspace using deterministic prefixes (`a3-`, `a6-`, `a5-`, `mcp-`, `a10-`). Round 2 is forbidden when all receipts return `CONFIDENCE: APPROVED` and `CONFLICTS: NONE`; it runs only for conflicting/disputing specialists (reusing `sessionID`).
+   - **Adversarial War-Room Memo:** `war-room-council` returns a compact memo (`<= 350 words`) that is invalid unless it documents at least **3 falsifiable objections** (data loss, privilege/tenant break, or cost/latency blowup).
+3. **The Verification Ledger & Scripted Git State Acceptance Gate:**
+   - **Pre-Turn Baseline Snapshot:** `node .opencode/scripts/factory-gate.mjs snapshot` (captures `PRE_HEAD=$(git rev-parse HEAD)`, SHA-256 of working + staged `PRE_PATCH=$(git diff HEAD)` per dirty file, and `PRE_UNTRACKED=$(git ls-files --others --exclude-standard)` in `.orchestrator/state/gate-latest.json`).
+   - **Post-Turn Verification (Content Delta Calculation):** `node .opencode/scripts/factory-gate.mjs verify <agent-id>`
+     - **Silent Commit Detection:** Confirms `POST_HEAD == PRE_HEAD`. Any silent commit rejects the phase immediately (`SILENT_COMMIT_DETECTED`).
+     - **Content-Based Delta Calculation:** Computes `DELTA_CHANGES` = every file path whose diff hunk in `git diff HEAD` changed from `PRE_PATCH` (including pre-dirty files whose content changed or was wiped), plus any path in `git ls-files --others --exclude-standard` not present in `PRE_UNTRACKED`. A pre-existing modified or untracked file is ignored by the gate ONLY if its diff hunk remains completely unchanged; any modification to its content during the turn immediately pulls it into `DELTA_CHANGES` and subjects it to ownership validation.
+     - **Ownership Evaluation (Synced Across `AGENTS.md`, `architect-orchestrator.md`, and `factory-gate.mjs`):**
+       - Specialists: `.orchestrator/proposals/<prefix>-*` (`a3-`, `a6-`, `a5-`, `mcp-`, `a10-`) only.
+       - Worker (`worker-executor`): Production code and `.env.example`/`.env.template` only (zero tests, zero governance). Also writes `.orchestrator/state/last-diff.patch` on `PASS`.
+       - QA (`qa-test-assurance`): Full test allowlist (section 3.1) and `artifacts/qa-reports/*`.
+       - SecOps (`secops-auditor`): `SECURITY_EVIDENCE_MATRIX.md` and `artifacts/secops-reports/*`.
+       - Orchestrator (`architect-orchestrator`): `.orchestrator/*`, governance (`ARCHITECTURE_LOCK.md`, `STACK_AND_PATTERNS_MATRIX.md`, `DATA_TOPOLOGY.md`, `DESIGN.md`, `PRODUCT.md`), and ADRs (`docs/adr/*`, `docs/handover.md`).
+       - War-room, `@explore`, and `@general`: **None** (zero file modifications).
+     - Any unowned modification in `DELTA_CHANGES` halts the phase. Untracked unexpected files are purged by name; modified tracked files are presented to the user for decision (never blindly reverted with `git checkout` or `git reset`).
+   - **Worktree Isolation (Write-Producing Shell Experiments Only):** Read-only planning and search run in the main tree. If an isolated worktree (`.worktrees/<task>-<agent>`) is created for experimental builds, verify `PRE_WT_HEAD`, promote accepted files, purge build dirs (`target/`, `.gradle/`, `build/`, `node_modules/`), verify process exit, and remove via `git worktree remove` without `--force`.
+4. **Honest Scope & Escape Hatch:** The gate validates tracked/untracked repository changes and prevents silent commits; it does not sandbox the shell process or uncommitted gitignored files. Zero production secrets in development environments is a strict prerequisite. Note: The Single-Writer principle does not apply if the user switches to the built-in `build` agent via `Tab` (`build` still cannot edit `.opencode/*`, `opencode.json`, `AGENTS.md`, or secret patterns due to global permissions and policies).
 
 ---
 

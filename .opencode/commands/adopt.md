@@ -8,7 +8,7 @@ Activate **Mode 0 (Brownfield Adoption)** for this existing repository:
 $ARGUMENTS
 
 Follow these mandatory steps:
-1. Dispatch `@explore` to inspect repository structure, package manifests (`package.json`, `Cargo.toml`, `pyproject.toml`, `go.mod`, etc.), existing database migrations, platform clients (Web, Desktop, Mobile), and CI configs.
+1. Run `node .opencode/scripts/factory-gate.mjs map` to generate `.orchestrator/REPO_MAP.md` and dispatch `@explore` to inspect package manifests (`package.json`, `Cargo.toml`, `pyproject.toml`, `go.mod`, etc.), existing database migrations, platform clients (Web, Desktop, Mobile), and CI configs.
 2. Synthesize the existing tech stack, coding patterns, and data topology:
    - Author `STACK_AND_PATTERNS_MATRIX.md` reflecting the discovered languages, frameworks, and package manager.
    - Author `DATA_TOPOLOGY.md` documenting discovered relational, vector, cache, or local-first databases.
