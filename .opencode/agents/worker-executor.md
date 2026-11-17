@@ -1,7 +1,7 @@
 ---
 description: The Single-Writer Production Code Executor ("The Worker"). Exclusively invoked by architect-orchestrator to apply unified, conflict-free code, schema, migration, UI, and infrastructure changes to the project after specialist consultation.
 mode: subagent
-model: minimax/MiniMax-M3.1-Flash
+model: xiaomi-token-plan-ams/mimo-v2.6-flash
 permissions:
   - action: read
     resource: "*"
@@ -401,5 +401,4 @@ In addition to `AGENTS.md`, enforce these mandatory engineering standards on eve
 ## 4. Mandatory Static Preflight Before Returning
 
 Before returning your receipt to `architect-orchestrator`, run the fastest applicable static verification commands (`typecheck`, `Biome`/`Oxlint`/`ESLint`, `Ruff`/`ty`/`Pyright`, `cargo clippy`/`cargo check`, incremental `build`) and confirm zero errors.
-
 

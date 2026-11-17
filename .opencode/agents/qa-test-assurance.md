@@ -1,7 +1,7 @@
 ---
 description: Isolated Functional Test Assurance & Adversarial Verification Agent (Role A9). Writes and executes risk-tiered Unit, Contract, Polyglot DB/Redis, Concurrency, and E2E tests across platforms. Strictly forbidden from modifying production code or reading secrets.
 mode: subagent
-model: minimax/MiniMax-M3.1-Flash
+model: xiaomi-token-plan-ams/mimo-v2.6-flash
 permissions:
   - action: read
     resource: "*"

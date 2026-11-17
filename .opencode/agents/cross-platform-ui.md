@@ -1,7 +1,7 @@
 ---
 description: Read-Only 5-Platform UI/UX Architect (Role A5 UX/Accessibility + A7 Front-End across Web, Win, Linux, Android, Apple). Designs shared client specs, WCAG 2.2 AA layouts, and Anti-Slop components into .orchestrator/proposals/*.
 mode: subagent
-model: minimax/MiniMax-M3.1-Flash
+model: xiaomi-token-plan-ams/mimo-v2.6-flash
 permissions:
   - action: read
     resource: "*"

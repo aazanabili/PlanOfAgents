@@ -1,7 +1,7 @@
 ---
 description: Read-Only Cloud-Native DevOps & SRE Specialist (Role A10 Release + A11 Reliability). Designs Docker, Kubernetes/Helm, Multi-OS CI/CD, and Cloudflare blueprints into .orchestrator/proposals/*.
 mode: subagent
-model: minimax/MiniMax-M3.1-Flash
+model: xiaomi-token-plan-ams/mimo-v2.6-flash
 permissions:
   - action: read
     resource: "*"

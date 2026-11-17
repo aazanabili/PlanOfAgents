@@ -1,7 +1,7 @@
 ---
 description: Read-Only Data & Contract Architect (Role A3 Data Lifecycle + A4 API/Contracts). Designs shared contracts, PostgreSQL schemas, 6 Redis Patterns, Vector DBs, and migrations into .orchestrator/proposals/*.
 mode: subagent
-model: minimax/MiniMax-M3.1-Flash
+model: xiaomi-token-plan-ams/mimo-v2.6-flash
 permissions:
   - action: read
     resource: "*"

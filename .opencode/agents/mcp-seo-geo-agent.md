@@ -1,7 +1,7 @@
 ---
 description: Read-Only AI Protocols & Search Visibility Specialist. Designs MCP/WebMCP contracts, Technical SEO, AI GEO, and ASO metadata into .orchestrator/proposals/*.
 mode: subagent
-model: opencode/glm-5.3-flash-free
+model: xiaomi-token-plan-ams/mimo-v2.6-flash
 permissions:
   - action: read
     resource: "*"
