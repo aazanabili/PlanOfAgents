@@ -252,7 +252,16 @@ function formatUntrackedAsUnifiedDiff(cwd, relPath) {
   const abs = join(cwd, relPath);
   if (!existsSync(abs)) return "";
   try {
-    const content = readFileSync(abs, "utf8");
+    const buf = readFileSync(abs);
+    if (buf.includes(0)) {
+      return [
+        `diff --git a/${relPath} b/${relPath}`,
+        `new file mode 100644`,
+        `Binary files /dev/null and b/${relPath} differ (bytes=${buf.length}, sha256=${sha256(buf)})`,
+        "",
+      ].join("\n");
+    }
+    const content = buf.toString("utf8");
     const lines = content.split(/\r?\n/);
     const body = lines.map((l) => `+${l}`).join("\n");
     return [
@@ -264,8 +273,11 @@ function formatUntrackedAsUnifiedDiff(cwd, relPath) {
       body,
       "",
     ].join("\n");
-  } catch {
-    return "";
+  } catch (err) {
+    failClosed("PATCH_READ_ERROR", {
+      file: relPath,
+      message: err instanceof Error ? err.message : String(err),
+    });
   }
 }
 
@@ -418,7 +430,7 @@ function cmdRoute(cwd, files) {
 
     // Data & Shared Contracts triggers
     if (
-      /(^|\/)(shared-contracts|contracts|schemas?|prisma|drizzle|redis|bullmq|vector|qdrant|milvus|pgvector|openapi|graphql|proto|outbox|sync)(\/|\.|-|_|$)/.test(
+      /(^|\/)(shared-contracts|contracts|schemas?|prisma|drizzle|redis|bullmq|vector|qdrant|milvus|pgvector|openapi|graphql|proto|outbox|offline-sync|powersync|electricsql)(\/|\.|-|_|$)/.test(
         lower
       )
     ) {
@@ -428,8 +440,12 @@ function cmdRoute(cwd, files) {
     }
 
     // Tier 3 FinTech, Commerce, Pricing, Auth, Tenancy, Crypto & Concurrency triggers
+    const isPureFrontendAssetPath = /(^|\/)(i18n|locales?|translations?|assets|styles|icons|fonts)(\/|$)/.test(
+      lower
+    );
     if (
-      /(^|\/|_|-)(auth|authn|authz|rbac|abac|permission|privilege|role|acl|guard|policy|session|jwt|oauth|passkey|mfa|otp|totp|crypto|cipher|secret|key|vault|billing|stripe|payment|ledger|wallet|money|currency|price|pricing|total|order|cart|checkout|tax|discount|coupon|voucher|subscription|credit|debit|balance|transfer|deposit|withdraw|escrow|settlement|commission|fee|invoice|payout|refund|chargeback|tenant|rls|idempotenc|lock|mutex|fencing|webhook)s?(\/|_|-|\.|$)/i.test(
+      !isPureFrontendAssetPath &&
+      /(^|\/|_|-)(auth|authn|authz|rbac|abac|permission|privilege|session|jwt|oauth|passkey|mfa|otp|totp|crypto|cipher|secret|api-key|apikey|private-key|secret-key|signing-key|keystore|keychain|kms|vault|billing|stripe|payment|ledger|wallet|money|currency|price|pricing|order-total|cart|checkout|tax|discount|coupon|voucher|subscription|credit|debit|balance|transfer|deposit|withdraw|escrow|settlement|commission|invoice|payout|refund|chargeback|tenant|rls|idempotenc|distributed-lock|redis-lock|mutex|fencing|webhook)s?(\/|_|-|\.|$)/i.test(
         f
       )
     ) {
@@ -472,13 +488,14 @@ function cmdRoute(cwd, files) {
       reasons.push(`Native/IPC platform path (${f}) -> Tier 3 + cross-platform-ui + secops`);
     }
 
-    // Design System / Shared UI Architecture triggers
+    // Design System / Shared Theme Architecture triggers
     if (
       lower === "design.md" ||
-      /(^|\/)(design-system|tokens|theme|i18n|rtl)(\/|\.|$)/.test(lower)
+      /(^|\/)(design-system|tokens|theme)(\/|\.|$)/.test(lower)
     ) {
       riskNum = Math.max(riskNum, 1);
       specialists.add("cross-platform-ui");
+      reasons.push(`Design system/theme path (${f}) -> cross-platform-ui`);
     }
 
     // MCP / SEO / GEO / ASO triggers
@@ -509,22 +526,30 @@ function cmdRoute(cwd, files) {
       try {
         const st = statSync(absPath);
         if (st.isFile() && st.size < 512 * 1024) {
-          const content = readFileSync(absPath, "utf8");
-          if (UI_SINK_REGEX.test(content)) {
-            secopsRequired = true;
-            riskNum = Math.max(riskNum, 2);
-            reasons.push(`Untrusted input/execution sink detected in ${f} -> secopsRequired`);
-          }
-          if (FINTECH_AUTH_CONTENT_REGEX.test(content)) {
-            secopsRequired = true;
-            riskNum = Math.max(riskNum, 3);
-            specialists.add("core-backend-fintech");
-            reasons.push(
-              `Financial/Auth/Tenancy/Concurrency symbols detected in ${f} -> Tier 3 + core-backend-fintech + secops`
-            );
+          const buf = readFileSync(absPath);
+          if (!buf.includes(0)) {
+            const content = buf.toString("utf8");
+            if (UI_SINK_REGEX.test(content)) {
+              secopsRequired = true;
+              riskNum = Math.max(riskNum, 2);
+              reasons.push(`Untrusted input/execution sink detected in ${f} -> secopsRequired`);
+            }
+            if (FINTECH_AUTH_CONTENT_REGEX.test(content)) {
+              secopsRequired = true;
+              riskNum = Math.max(riskNum, 3);
+              specialists.add("core-backend-fintech");
+              reasons.push(
+                `Financial/Auth/Tenancy/Concurrency symbols detected in ${f} -> Tier 3 + core-backend-fintech + secops`
+              );
+            }
           }
         }
-      } catch {}
+      } catch (err) {
+        failClosed("ROUTE_FILE_READ_ERROR", {
+          file: f,
+          message: err instanceof Error ? err.message : String(err),
+        });
+      }
     }
   }
 
@@ -534,7 +559,7 @@ function cmdRoute(cwd, files) {
 
   const specList = Array.from(specialists);
   const riskFloor = `Tier ${riskNum}`;
-  const directPlanAllowed = riskNum <= 1 || (riskNum === 2 && specList.length === 0);
+  const directPlanAllowed = riskNum <= 2 && specList.length === 0;
 
   console.log(
     JSON.stringify({

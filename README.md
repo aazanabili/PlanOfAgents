@@ -14,7 +14,7 @@ Simply copy **`opencode.json`**, **`AGENTS.md`**, and the **`.opencode/`** folde
 ├── AGENTS.md                            # Project Constitution, Three Ledgers & Non-Compactable Policy Packet (v3.1 Lean)
 └── .opencode/                           # Hidden OpenCode project folder containing scripts, agents, skills, commands, and rules
     ├── scripts/
-    │   └── factory-gate.mjs                 # Deterministic Git Delta Gate (snapshot/verify), File Router (route), and Repo Map (map)
+    │   └── factory-gate.mjs                 # Deterministic Git Delta Gate (snapshot, verify), File Router (route), and Repo Map (map)
     ├── rules/
     │   ├── 01-clean-code-policy.md          # Clean Code & Hexagonal Architecture Policy (compiled into Worker & SecOps bodies)
     │   ├── 02-cross-platform-security-policy.md # Cross-Platform Security Policy (compiled into Worker & SecOps bodies)

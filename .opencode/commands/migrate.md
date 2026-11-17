@@ -17,6 +17,6 @@ Follow these mandatory steps:
 3. Author the migration plan and explicit rollback script in `.orchestrator/plans/migrate-<name>.md`.
 4. Obtain explicit User approval before executing any data backfill, traffic switch, destructive step, or production migration.
 5. Run `node .opencode/scripts/factory-gate.mjs snapshot`, direct **`worker-executor` ("The Worker")** to implement the Expand-phase migration files, models, and dual-write adapters, and verify with `node .opencode/scripts/factory-gate.mjs verify worker-executor`.
-6. Sequentially dispatch **`qa-test-assurance`** and **`secops-auditor`** (reading `.orchestrator/state/last-diff.patch` + enforcement boundaries, gated by `factory-gate.mjs snapshot/verify`).
+6. Sequentially dispatch **`qa-test-assurance`** and **`secops-auditor`** (reading `.orchestrator/state/last-diff.patch` + enforcement boundaries, running `node .opencode/scripts/factory-gate.mjs snapshot` before each subagent turn and `node .opencode/scripts/factory-gate.mjs verify <agent-id>` after each turn).
 7. Conclude with the mandatory 5-bullet Strict Final Report.
 

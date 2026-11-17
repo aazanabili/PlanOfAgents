@@ -8,7 +8,7 @@ Execute the **Release Preparation & Multi-Platform Verification Gate** for:
 $ARGUMENTS
 
 Follow these mandatory steps:
-1. Run `node .opencode/scripts/factory-gate.mjs map` and full pre-flight verification (gated by `factory-gate.mjs snapshot/verify`):
+1. Run `node .opencode/scripts/factory-gate.mjs map` and full pre-flight verification (running `node .opencode/scripts/factory-gate.mjs snapshot` before each subagent turn and `node .opencode/scripts/factory-gate.mjs verify <agent-id>` after each turn):
    - Dispatch **`qa-test-assurance`** to run the complete test suite across all target platforms, writing `artifacts/qa-reports/<task-id>/<run-id>/report.json` and returning the compact receipt.
    - Dispatch **`secops-auditor`** to perform final AppSec and dependency audit (`pnpm audit`, `cargo audit`, supply-chain 7-day cooldown verification) and return the compact receipt.
 2. For platforms requiring specialized host hardware (e.g. Apple macOS/Xcode runner on a Windows/Linux dev host), verify whether local runtime is available; if not, flag `PLATFORM_REQUIRED` honestly in the report, and assign the creation or update of the GitHub Actions release workflow to **`worker-executor` ("The Worker")** within the release plan (never edited directly by the orchestrator).
