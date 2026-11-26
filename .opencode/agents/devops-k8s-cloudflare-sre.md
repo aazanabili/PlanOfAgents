@@ -13,6 +13,9 @@ permissions:
     resource: "*.env.*"
     effect: deny
   - action: read
+    resource: "*.envrc"
+    effect: deny
+  - action: read
     resource: "*.pem"
     effect: deny
   - action: read
@@ -53,6 +56,54 @@ permissions:
     effect: allow
   - action: read
     resource: "*.env.template"
+    effect: allow
+  - action: read
+    resource: "*.env.sample"
+    effect: allow
+  - action: read
+    resource: "*.env.ts"
+    effect: allow
+  - action: read
+    resource: "*.env.tsx"
+    effect: allow
+  - action: read
+    resource: "*.env.js"
+    effect: allow
+  - action: read
+    resource: "*.env.jsx"
+    effect: allow
+  - action: read
+    resource: "*.env.mjs"
+    effect: allow
+  - action: read
+    resource: "*.env.cjs"
+    effect: allow
+  - action: read
+    resource: "*.env.d.ts"
+    effect: allow
+  - action: read
+    resource: "*.env.test.ts"
+    effect: allow
+  - action: read
+    resource: "*.env.test.tsx"
+    effect: allow
+  - action: read
+    resource: "*.env.test.js"
+    effect: allow
+  - action: read
+    resource: "*.env.test.jsx"
+    effect: allow
+  - action: read
+    resource: "*.env.spec.ts"
+    effect: allow
+  - action: read
+    resource: "*.env.spec.tsx"
+    effect: allow
+  - action: read
+    resource: "*.env.spec.js"
+    effect: allow
+  - action: read
+    resource: "*.env.spec.jsx"
     effect: allow
   - action: edit
     resource: "*"

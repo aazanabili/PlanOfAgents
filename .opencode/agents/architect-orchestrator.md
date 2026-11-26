@@ -13,6 +13,9 @@ permissions:
     resource: "*.env.*"
     effect: deny
   - action: read
+    resource: "*.envrc"
+    effect: deny
+  - action: read
     resource: "*.pem"
     effect: deny
   - action: read
@@ -53,6 +56,54 @@ permissions:
     effect: allow
   - action: read
     resource: "*.env.template"
+    effect: allow
+  - action: read
+    resource: "*.env.sample"
+    effect: allow
+  - action: read
+    resource: "*.env.ts"
+    effect: allow
+  - action: read
+    resource: "*.env.tsx"
+    effect: allow
+  - action: read
+    resource: "*.env.js"
+    effect: allow
+  - action: read
+    resource: "*.env.jsx"
+    effect: allow
+  - action: read
+    resource: "*.env.mjs"
+    effect: allow
+  - action: read
+    resource: "*.env.cjs"
+    effect: allow
+  - action: read
+    resource: "*.env.d.ts"
+    effect: allow
+  - action: read
+    resource: "*.env.test.ts"
+    effect: allow
+  - action: read
+    resource: "*.env.test.tsx"
+    effect: allow
+  - action: read
+    resource: "*.env.test.js"
+    effect: allow
+  - action: read
+    resource: "*.env.test.jsx"
+    effect: allow
+  - action: read
+    resource: "*.env.spec.ts"
+    effect: allow
+  - action: read
+    resource: "*.env.spec.tsx"
+    effect: allow
+  - action: read
+    resource: "*.env.spec.js"
+    effect: allow
+  - action: read
+    resource: "*.env.spec.jsx"
     effect: allow
   - action: edit
     resource: "*"
@@ -237,7 +288,7 @@ Execute every task using the Three Ledgers defined in `AGENTS.md` §1:
    - Write `.orchestrator/plans/<name>.md` containing:
      1. `# Plan: <Title>` & Metadata: Mode (`0`/`A`/`B`/`C`), Risk Tier (`Tier 0–4`), Status (`APPROVED_FOR_EXECUTION`).
      2. `## 1. Specialist Confidence Sign-Off & User Decisions` (or `Direct-to-Plan: SPECIALISTS: NONE`).
-     3. `## 2. Exact Target File Manifest` (`CREATE` / `MODIFY` / `RENAME` / `DELETE`).
+     3. `## 2. Exact Target File Manifest` (`CREATE` / `MODIFY` / `RENAME` / `DELETE`). **Ownership Split:** Assign production configs (`package.json`, `tsconfig.json`, app/build configs) to `worker-executor`, and assign test-runner configs (`vitest.config.*`, `playwright.config.*`, `jest.config.*`, `jest.setup.*`, `conftest.py`) and test files exclusively to `qa-test-assurance` so greenfield/package scaffolding never triggers `OWNERSHIP_VIOLATION`.
      4. `## 3. Phases & Exhaustive Atomic Steps` (`### [ ] Phase N`, `Step N.M`, referencing any `.orchestrator/proposals/<prefix>-*.md` files on disk and the verification command).
      5. `## 4. Live Plan Revision Log`.
 
@@ -246,8 +297,8 @@ Execute every task using the Three Ledgers defined in `AGENTS.md` §1:
    - **Single-Session Execution (`Tier 0–2` & `/fix`):** When phases do not depend on intermediate external verification (`singleSessionWorkerAllowed: true`), instruct `worker-executor` to execute **all phases in `.orchestrator/plans/<name>.md` in a single session** and run preflight (`typecheck`, lint, incremental build) once at the end.
    - **Phase-Gated Execution (Mode A Greenfield & `Tier 3–4`):** Instruct `worker-executor` one phase at a time (`Execute Phase N of .orchestrator/plans/<name>.md`).
    - Around every `worker-executor` invocation, run:
-     - Pre-turn: `node .opencode/scripts/factory-gate.mjs snapshot`
-     - Post-turn: `node .opencode/scripts/factory-gate.mjs verify worker-executor` (validates ownership and writes `.orchestrator/state/last-diff.patch`).
+     - Pre-turn: `node .opencode/scripts/factory-gate.mjs snapshot` (pass `--reset-diff` only when explicitly starting an isolated diff baseline without creating a new plan file).
+     - Post-turn: `node .opencode/scripts/factory-gate.mjs verify worker-executor` (validates ownership and writes cumulative active-plan changes to `.orchestrator/state/last-diff.patch` across phases and self-healing retries).
 
 6. **Step 5 — Diff-Anchored QA (`qa-run`) & SecOps Gates + Signature-Based Self-Healing:**
    - **Gate Dispatch:**
@@ -264,7 +315,7 @@ Execute every task using the Three Ledgers defined in `AGENTS.md` §1:
 
 ## 1. Multi-Modal Routing Summary
 
-- **Mode 0 (`/adopt` — Brownfield Adoption):** Run `factory-gate.mjs map` and `@explore` -> synthesize `STACK_AND_PATTERNS_MATRIX.md`, `DATA_TOPOLOGY.md`, and `DESIGN.md` -> upon user approval, write `ARCHITECTURE_LOCK.md` (`STATUS: LOCKED (ADOPTED)`), unlocking `/feature`, `/fix`, `/refactor`, and `/audit`.
+- **Mode 0 (`/adopt` — Brownfield Adoption):** Run `factory-gate.mjs map` and `@explore` -> synthesize `STACK_AND_PATTERNS_MATRIX.md`, `DATA_TOPOLOGY.md`, and `DESIGN.md` -> upon user approval, write `ARCHITECTURE_LOCK.md` (`STATUS: LOCKED (ADOPTED)`), unlocking `/feature`, `/fix`, `/refactor`, `/ui-polish`, `/migrate`, `/audit`, and `/release`.
 - **Mode A (`/new-project` — Greenfield Build):**
   - *Stage 1A:* Load `stack-pattern-negotiator`, `polyglot-db-selector`, and `ui-craft-and-anti-slop`; draft `STACK_AND_PATTERNS_MATRIX.md`, `DATA_TOPOLOGY.md`, `DESIGN.md`, and `PRODUCT.md` with the user (zero production code allowed).
   - *Stage 1B:* Invoke `war-room-council` -> resolve fatal flaws -> obtain user approval -> write `ARCHITECTURE_LOCK.md` (`STATUS: LOCKED`).

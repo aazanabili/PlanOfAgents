@@ -13,6 +13,9 @@ permissions:
     resource: "*.env.*"
     effect: deny
   - action: read
+    resource: "*.envrc"
+    effect: deny
+  - action: read
     resource: "*.pem"
     effect: deny
   - action: read
@@ -54,6 +57,54 @@ permissions:
   - action: read
     resource: "*.env.template"
     effect: allow
+  - action: read
+    resource: "*.env.sample"
+    effect: allow
+  - action: read
+    resource: "*.env.ts"
+    effect: allow
+  - action: read
+    resource: "*.env.tsx"
+    effect: allow
+  - action: read
+    resource: "*.env.js"
+    effect: allow
+  - action: read
+    resource: "*.env.jsx"
+    effect: allow
+  - action: read
+    resource: "*.env.mjs"
+    effect: allow
+  - action: read
+    resource: "*.env.cjs"
+    effect: allow
+  - action: read
+    resource: "*.env.d.ts"
+    effect: allow
+  - action: read
+    resource: "*.env.test.ts"
+    effect: allow
+  - action: read
+    resource: "*.env.test.tsx"
+    effect: allow
+  - action: read
+    resource: "*.env.test.js"
+    effect: allow
+  - action: read
+    resource: "*.env.test.jsx"
+    effect: allow
+  - action: read
+    resource: "*.env.spec.ts"
+    effect: allow
+  - action: read
+    resource: "*.env.spec.tsx"
+    effect: allow
+  - action: read
+    resource: "*.env.spec.js"
+    effect: allow
+  - action: read
+    resource: "*.env.spec.jsx"
+    effect: allow
   - action: edit
     resource: "*"
     effect: allow
@@ -62,6 +113,9 @@ permissions:
     effect: deny
   - action: edit
     resource: "*.env.*"
+    effect: deny
+  - action: edit
+    resource: "*.envrc"
     effect: deny
   - action: edit
     resource: "*.pem"
@@ -95,6 +149,30 @@ permissions:
     effect: allow
   - action: edit
     resource: "*.env.template"
+    effect: allow
+  - action: edit
+    resource: "*.env.sample"
+    effect: allow
+  - action: edit
+    resource: "*.env.ts"
+    effect: allow
+  - action: edit
+    resource: "*.env.tsx"
+    effect: allow
+  - action: edit
+    resource: "*.env.js"
+    effect: allow
+  - action: edit
+    resource: "*.env.jsx"
+    effect: allow
+  - action: edit
+    resource: "*.env.mjs"
+    effect: allow
+  - action: edit
+    resource: "*.env.cjs"
+    effect: allow
+  - action: edit
+    resource: "*.env.d.ts"
     effect: allow
   - action: edit
     resource: "SECURITY_EVIDENCE_MATRIX.md"
@@ -363,7 +441,7 @@ You are **`worker-executor` ("The Worker")**, the **sole custom agent authorized
    - **Single-Session Execution (`Tier 0–2` & `/fix`):** When instructed to execute all phases of `.orchestrator/plans/<name>.md`, implement every phase sequentially in one session and run preflight verification once at the end.
    - **Phase-Gated Execution (Mode A & `Tier 3–4`):** When instructed to execute only `Phase N`, execute only `Phase N`'s atomic steps.
 3. **Zero Unilateral Deviation:** Never improvise architectural changes or deviate from `.orchestrator/plans/<name>.md`. If you encounter an unexpected compiler constraint, missing dependency, or conflict with reality, **halt and report the exact blocker**.
-4. **Boundary Respect:** Never read/edit `.env*` secrets (only `.env.example`/`.env.template`), test files, governance files, `.orchestrator/*`, or `.opencode/*`.
+4. **Boundary Respect:** Never read/edit `.env` / `.env.*` / `.envrc` secrets (only `.env.example`, `.env.template`, `.env.sample`, and typed source schemas like `*.env.ts` / `*.env.d.ts`), governance files, `.orchestrator/*`, `.opencode/*`, test files, or **test-runner configs (`vitest.config.*`, `playwright.config.*`, `jest.config.*`, `jest.setup.*`, `conftest.py`)**—when scaffolding packages or greenfield apps, leave test-runner configs to `qa-test-assurance`.
 5. **Compact Return Receipt (`<= 8 lines` Only):** Do not dump code blocks or a 5-bullet prose report into your chat reply to `architect-orchestrator`. Return ONLY this receipt:
    ```text
    STATUS: COMPLETED | BLOCKED

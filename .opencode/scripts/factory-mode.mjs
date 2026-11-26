@@ -1,17 +1,184 @@
 #!/usr/bin/env node
 /**
- * OpenCode Autonomous Software Factory — Dual-Mode Profile Switcher
+ * OpenCode Autonomous Software Factory — Dual-Mode Profile Switcher & Local Git Stealth Excluder
  * Switches seamlessly between:
- *   - hybrid (Home RTX 4070 Ollama for explore/general/mcp-seo & embeddings + Cloud Pro/Flash for core)
- *   - cloud  (Away-from-home 100% Cloud mode, e.g. mimo-v2.6-flash, zero Ollama dependency)
- *   - auto   (Probes local Ollama and picks hybrid if ready, else cloud)
- *   - status (Reports current active models, state, and live Ollama availability)
+ *   - hybrid     (Home RTX 4070 Ollama for explore/general/mcp-seo & embeddings + Cloud Pro/Flash for core)
+ *   - cloud      (Away-from-home 100% Cloud mode, e.g. mimo-v2.6-flash, zero Ollama dependency)
+ *   - auto       (Probes local Ollama and picks hybrid if ready, else cloud)
+ *   - status     (Reports current active models, state, live Ollama availability, and .git/info/exclude state)
+ *   - git-hide   (Writes managed exclusions into .git/info/exclude so factory & generated files never enter Git)
+ *   - git-unhide (Removes only the managed block from .git/info/exclude)
  *
  * Zero external dependencies.
  */
 
+import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
+
+const EXCLUDE_BEGIN = "# BEGIN OPENCODE-FACTORY-LOCAL-EXCLUDE";
+const EXCLUDE_END = "# END OPENCODE-FACTORY-LOCAL-EXCLUDE";
+
+const CORE_EXCLUDE_ENTRIES = [
+  "/.opencode/",
+  "/.orchestrator/",
+  "/.worktrees/",
+  "/opencode.json",
+  "/AGENTS.md",
+  "/artifacts/qa-reports/",
+  "/artifacts/secops-reports/",
+];
+
+const GENERATED_DOC_EXCLUDE_ENTRIES = [
+  "/ARCHITECTURE_LOCK.md",
+  "/STACK_AND_PATTERNS_MATRIX.md",
+  "/DATA_TOPOLOGY.md",
+  "/DESIGN.md",
+  "/PRODUCT.md",
+  "/SECURITY_EVIDENCE_MATRIX.md",
+  "/docs/handover.md",
+  "/docs/adr/",
+];
+
+function resolveGitExcludePath(cwd) {
+  try {
+    const raw = execFileSync("git", ["rev-parse", "--git-path", "info/exclude"], {
+      cwd,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+    }).trim();
+    return raw ? resolve(cwd, raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function findAlreadyTracked(cwd, entries) {
+  const paths = entries.map((e) => e.replace(/^\/+/, "").replace(/\/+$/, "")).filter(Boolean);
+  if (paths.length === 0) return [];
+  try {
+    const out = execFileSync("git", ["ls-files", "--", ...paths], {
+      cwd,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    return out
+      .split(/\r?\n/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+  } catch {
+    return [];
+  }
+}
+
+function extractManagedBlock(content) {
+  const startIdx = content.indexOf(EXCLUDE_BEGIN);
+  if (startIdx === -1) return null;
+  const endIdx = content.indexOf(EXCLUDE_END, startIdx);
+  if (endIdx === -1) return null;
+  return {
+    startIdx,
+    endIdx: endIdx + EXCLUDE_END.length,
+    block: content.slice(startIdx, endIdx + EXCLUDE_END.length),
+  };
+}
+
+function inspectGitExclude(cwd) {
+  const excludePath = resolveGitExcludePath(cwd);
+  if (!excludePath) {
+    return { isGitRepo: false, installed: false, mode: "none", excludePath: null };
+  }
+  if (!existsSync(excludePath)) {
+    return { isGitRepo: true, installed: false, mode: "none", excludePath };
+  }
+  const content = readFileSync(excludePath, "utf8");
+  const found = extractManagedBlock(content);
+  if (!found) {
+    return { isGitRepo: true, installed: false, mode: "none", excludePath };
+  }
+  const mode = found.block.includes("/ARCHITECTURE_LOCK.md") ? "full" : "minimal";
+  return { isGitRepo: true, installed: true, mode, excludePath };
+}
+
+function applyGitHide(cwd, { keepDocs = false } = {}) {
+  const excludePath = resolveGitExcludePath(cwd);
+  if (!excludePath) {
+    return { applied: false, reason: "NOT_A_GIT_REPOSITORY" };
+  }
+
+  const activeEntries = keepDocs
+    ? [...CORE_EXCLUDE_ENTRIES]
+    : [...CORE_EXCLUDE_ENTRIES, ...GENERATED_DOC_EXCLUDE_ENTRIES];
+
+  const existing = existsSync(excludePath) ? readFileSync(excludePath, "utf8") : "";
+  const eol = existing.includes("\r\n") ? "\r\n" : "\n";
+
+  const blockLines = [
+    EXCLUDE_BEGIN,
+    "# Managed locally by .opencode/scripts/factory-mode.mjs (never committed to team Git)",
+    ...activeEntries,
+    EXCLUDE_END,
+  ];
+  const blockText = blockLines.join(eol);
+
+  const found = extractManagedBlock(existing);
+  let nextContent;
+  if (found) {
+    nextContent = `${existing.slice(0, found.startIdx)}${blockText}${existing.slice(found.endIdx)}`;
+    if (!nextContent.endsWith(eol)) {
+      nextContent += eol;
+    }
+  } else {
+    const trimmed = existing.replace(/[\r\n]+$/, "");
+    nextContent = trimmed.length > 0 ? `${trimmed}${eol}${eol}${blockText}${eol}` : `${blockText}${eol}`;
+  }
+
+  mkdirSync(dirname(excludePath), { recursive: true });
+  writeFileSync(excludePath, nextContent, "utf8");
+
+  const alreadyTracked = findAlreadyTracked(cwd, activeEntries);
+  return {
+    applied: true,
+    mode: keepDocs ? "minimal" : "full",
+    excludePath,
+    entriesCount: activeEntries.length,
+    alreadyTracked,
+  };
+}
+
+function applyGitUnhide(cwd) {
+  const excludePath = resolveGitExcludePath(cwd);
+  if (!excludePath) {
+    failClosed("NOT_A_GIT_REPOSITORY", { cwd });
+  }
+  if (!existsSync(excludePath)) {
+    return { status: "OK", removed: false, excludePath };
+  }
+  const existing = readFileSync(excludePath, "utf8");
+  const found = extractManagedBlock(existing);
+  if (!found) {
+    return { status: "OK", removed: false, excludePath };
+  }
+
+  const eol = existing.includes("\r\n") ? "\r\n" : "\n";
+  const before = existing.slice(0, found.startIdx).replace(/[\r\n]+$/, "");
+  const after = existing.slice(found.endIdx).replace(/^[\r\n]+/, "");
+
+  let nextContent = "";
+  if (before && after) {
+    nextContent = `${before}${eol}${eol}${after}`;
+  } else if (before) {
+    nextContent = `${before}${eol}`;
+  } else if (after) {
+    nextContent = after;
+  }
+
+  if (nextContent.length > 0 && !nextContent.endsWith(eol)) {
+    nextContent += eol;
+  }
+  writeFileSync(excludePath, nextContent, "utf8");
+  return { status: "OK", removed: true, excludePath };
+}
 
 function failClosed(reason, details = {}) {
   console.log(JSON.stringify({ status: "ERROR", reason, ...details }, null, 2));
@@ -181,7 +348,7 @@ function applyOverrides(baseBuiltin, baseFactory, profileName, profilesData, ove
   return { builtinAgents, factoryAgents };
 }
 
-function applyProfile(cwd, profileName, probeResult, reason, overrides = {}) {
+function applyProfile(cwd, profileName, probeResult, reason, overrides = {}, opts = {}) {
   const profilesPath = join(cwd, ".opencode", "profiles.json");
   const opencodePath = join(cwd, "opencode.json");
   if (!existsSync(profilesPath)) {
@@ -252,6 +419,14 @@ function applyProfile(cwd, profileName, probeResult, reason, overrides = {}) {
   };
   writeFileSync(join(stateDir, "mode-state.json"), `${JSON.stringify(modeState, null, 2)}\n`, "utf8");
 
+  let gitLocalExclude = null;
+  if (opts.hideGit) {
+    gitLocalExclude = applyGitHide(cwd, { keepDocs: Boolean(opts.keepDocs) });
+    if (!gitLocalExclude.applied) {
+      failClosed(gitLocalExclude.reason || "NOT_A_GIT_REPOSITORY", { cwd });
+    }
+  }
+
   console.log(
     JSON.stringify(
       {
@@ -267,6 +442,7 @@ function applyProfile(cwd, profileName, probeResult, reason, overrides = {}) {
           .concat(Object.entries(builtinAgents))
           .filter(([, m]) => String(m).startsWith("ollama/"))
           .map(([k, m]) => `${k}=${m}`),
+        ...(gitLocalExclude ? { gitLocalExclude } : {}),
       },
       null,
       2
@@ -308,6 +484,8 @@ async function cmdStatus(cwd) {
       ? "HYBRID_OLLAMA_OFFLINE_OR_MODEL_MISSING: Run 'node .opencode/scripts/factory-mode.mjs cloud' or start Ollama."
       : null;
 
+  const gitLocalExclude = inspectGitExclude(cwd);
+
   console.log(
     JSON.stringify(
       {
@@ -322,6 +500,7 @@ async function cmdStatus(cwd) {
           hasChatModel: probe.hasChatModel,
           installedModelsCount: probe.models.length,
         },
+        gitLocalExclude,
         mismatchWarning,
         builtinAgents,
         factoryAgents,
@@ -337,6 +516,7 @@ async function main() {
   const sub = args[0] || "status";
   let cwd = process.cwd();
   const overrides = {};
+  const opts = { hideGit: false, keepDocs: false };
 
   for (let i = 1; i < args.length; i++) {
     if (args[i] === "--dir" && args[i + 1]) {
@@ -347,11 +527,30 @@ async function main() {
       overrides.pro = args[++i];
     } else if (args[i] === "--local" && args[i + 1]) {
       overrides.local = args[++i];
+    } else if (args[i] === "--hide-git") {
+      opts.hideGit = true;
+    } else if (args[i] === "--keep-docs") {
+      opts.keepDocs = true;
     }
   }
 
   if (sub === "status") {
     await cmdStatus(cwd);
+    return;
+  }
+
+  if (sub === "git-hide") {
+    const res = applyGitHide(cwd, { keepDocs: opts.keepDocs });
+    if (!res.applied) {
+      failClosed(res.reason || "NOT_A_GIT_REPOSITORY", { cwd });
+    }
+    console.log(JSON.stringify({ status: "OK", ...res }, null, 2));
+    return;
+  }
+
+  if (sub === "git-unhide") {
+    const res = applyGitUnhide(cwd);
+    console.log(JSON.stringify(res, null, 2));
     return;
   }
 
@@ -368,7 +567,7 @@ async function main() {
 
   if (sub === "cloud") {
     const probe = await probeOllama(ollamaCfg.baseURL, ollamaCfg.chatModel, 300);
-    applyProfile(cwd, "cloud", probe, "MANUAL_CLOUD_SELECTED", overrides);
+    applyProfile(cwd, "cloud", probe, "MANUAL_CLOUD_SELECTED", overrides, opts);
   } else if (sub === "hybrid") {
     const targetLocal = overrides.local
       ? overrides.local.replace(/^ollama\//, "")
@@ -381,25 +580,27 @@ async function main() {
       probe.reachable && probe.hasChatModel
         ? "MANUAL_HYBRID_READY"
         : "MANUAL_HYBRID_FORCED_WHILE_OLLAMA_OFFLINE",
-      overrides
+      overrides,
+      opts
     );
   } else if (sub === "auto") {
     const probe = await probeOllama(ollamaCfg.baseURL, ollamaCfg.chatModel, ollamaCfg.probeTimeoutMs || 600);
     if (probe.reachable && probe.hasChatModel) {
-      applyProfile(cwd, "hybrid", probe, "OLLAMA_READY", overrides);
+      applyProfile(cwd, "hybrid", probe, "OLLAMA_READY", overrides, opts);
     } else {
       applyProfile(
         cwd,
         "cloud",
         probe,
         probe.reachable ? "OLLAMA_MODEL_MISSING" : "OLLAMA_UNREACHABLE",
-        overrides
+        overrides,
+        opts
       );
     }
   } else {
     failClosed("UNKNOWN_SUBCOMMAND", {
       subcommand: sub,
-      usage: "node .opencode/scripts/factory-mode.mjs <auto|hybrid|cloud|status> [--flash <model>] [--pro <model>] [--local <ollama/tag>] [--dir <path>]",
+      usage: "node .opencode/scripts/factory-mode.mjs <auto|hybrid|cloud|status|git-hide|git-unhide> [--hide-git] [--keep-docs] [--flash <model>] [--pro <model>] [--local <ollama/tag>] [--dir <path>]",
     });
   }
 }

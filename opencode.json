@@ -91,57 +91,147 @@
     },
     {
       "action": "tool.use",
-      "resource": "read:*.env*",
+      "resource": "read:*.env",
       "effect": "deny"
     },
     {
       "action": "tool.use",
-      "resource": "read:*.env.example*",
+      "resource": "read:*.env.*",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "read:*.envrc",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "read:*.env.example",
       "effect": "allow"
     },
     {
       "action": "tool.use",
-      "resource": "read:*.env.template*",
+      "resource": "read:*.env.template",
       "effect": "allow"
     },
     {
       "action": "tool.use",
-      "resource": "read:*.pem*",
+      "resource": "read:*.env.sample",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "read:*.env.ts",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "read:*.env.tsx",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "read:*.env.js",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "read:*.env.jsx",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "read:*.env.mjs",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "read:*.env.cjs",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "read:*.env.d.ts",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "read:*.env.test.ts",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "read:*.env.test.tsx",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "read:*.env.test.js",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "read:*.env.test.jsx",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "read:*.env.spec.ts",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "read:*.env.spec.tsx",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "read:*.env.spec.js",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "read:*.env.spec.jsx",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "read:*.pem",
       "effect": "deny"
     },
     {
       "action": "tool.use",
-      "resource": "read:*.key*",
+      "resource": "read:*.key",
       "effect": "deny"
     },
     {
       "action": "tool.use",
-      "resource": "read:*.jks*",
+      "resource": "read:*.jks",
       "effect": "deny"
     },
     {
       "action": "tool.use",
-      "resource": "read:*.keystore*",
+      "resource": "read:*.keystore",
       "effect": "deny"
     },
     {
       "action": "tool.use",
-      "resource": "read:*.p8*",
+      "resource": "read:*.p8",
       "effect": "deny"
     },
     {
       "action": "tool.use",
-      "resource": "read:*.p12*",
+      "resource": "read:*.p12",
       "effect": "deny"
     },
     {
       "action": "tool.use",
-      "resource": "read:*.pfx*",
+      "resource": "read:*.pfx",
       "effect": "deny"
     },
     {
       "action": "tool.use",
-      "resource": "read:*.mobileprovision*",
+      "resource": "read:*.mobileprovision",
       "effect": "deny"
     },
     {
@@ -156,7 +246,7 @@
     },
     {
       "action": "tool.use",
-      "resource": "read:*.npmrc*",
+      "resource": "read:*.npmrc",
       "effect": "deny"
     },
     {
@@ -176,7 +266,17 @@
     },
     {
       "action": "tool.use",
-      "resource": "edit:*.env*",
+      "resource": "edit:*.env",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "edit:*.env.*",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "edit:*.envrc",
       "effect": "deny"
     },
     {
@@ -191,42 +291,122 @@
     },
     {
       "action": "tool.use",
-      "resource": "edit:*.pem*",
+      "resource": "edit:*.env.sample",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "edit:*.env.ts",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "edit:*.env.tsx",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "edit:*.env.js",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "edit:*.env.jsx",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "edit:*.env.mjs",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "edit:*.env.cjs",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "edit:*.env.d.ts",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "edit:*.env.test.ts",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "edit:*.env.test.tsx",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "edit:*.env.test.js",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "edit:*.env.test.jsx",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "edit:*.env.spec.ts",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "edit:*.env.spec.tsx",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "edit:*.env.spec.js",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "edit:*.env.spec.jsx",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "edit:*.pem",
       "effect": "deny"
     },
     {
       "action": "tool.use",
-      "resource": "edit:*.key*",
+      "resource": "edit:*.key",
       "effect": "deny"
     },
     {
       "action": "tool.use",
-      "resource": "edit:*.jks*",
+      "resource": "edit:*.jks",
       "effect": "deny"
     },
     {
       "action": "tool.use",
-      "resource": "edit:*.keystore*",
+      "resource": "edit:*.keystore",
       "effect": "deny"
     },
     {
       "action": "tool.use",
-      "resource": "edit:*.p8*",
+      "resource": "edit:*.p8",
       "effect": "deny"
     },
     {
       "action": "tool.use",
-      "resource": "edit:*.p12*",
+      "resource": "edit:*.p12",
       "effect": "deny"
     },
     {
       "action": "tool.use",
-      "resource": "edit:*.pfx*",
+      "resource": "edit:*.pfx",
       "effect": "deny"
     },
     {
       "action": "tool.use",
-      "resource": "edit:*.mobileprovision*",
+      "resource": "edit:*.mobileprovision",
       "effect": "deny"
     },
     {
@@ -241,7 +421,7 @@
     },
     {
       "action": "tool.use",
-      "resource": "edit:*.npmrc*",
+      "resource": "edit:*.npmrc",
       "effect": "deny"
     },
     {
@@ -289,6 +469,86 @@
         {
           "action": "edit",
           "resource": "*.env.template",
+          "effect": "allow"
+        },
+        {
+          "action": "edit",
+          "resource": "*.env.sample",
+          "effect": "allow"
+        },
+        {
+          "action": "edit",
+          "resource": "*.env.ts",
+          "effect": "allow"
+        },
+        {
+          "action": "edit",
+          "resource": "*.env.tsx",
+          "effect": "allow"
+        },
+        {
+          "action": "edit",
+          "resource": "*.env.js",
+          "effect": "allow"
+        },
+        {
+          "action": "edit",
+          "resource": "*.env.jsx",
+          "effect": "allow"
+        },
+        {
+          "action": "edit",
+          "resource": "*.env.mjs",
+          "effect": "allow"
+        },
+        {
+          "action": "edit",
+          "resource": "*.env.cjs",
+          "effect": "allow"
+        },
+        {
+          "action": "edit",
+          "resource": "*.env.d.ts",
+          "effect": "allow"
+        },
+        {
+          "action": "edit",
+          "resource": "*.env.test.ts",
+          "effect": "allow"
+        },
+        {
+          "action": "edit",
+          "resource": "*.env.test.tsx",
+          "effect": "allow"
+        },
+        {
+          "action": "edit",
+          "resource": "*.env.test.js",
+          "effect": "allow"
+        },
+        {
+          "action": "edit",
+          "resource": "*.env.test.jsx",
+          "effect": "allow"
+        },
+        {
+          "action": "edit",
+          "resource": "*.env.spec.ts",
+          "effect": "allow"
+        },
+        {
+          "action": "edit",
+          "resource": "*.env.spec.tsx",
+          "effect": "allow"
+        },
+        {
+          "action": "edit",
+          "resource": "*.env.spec.js",
+          "effect": "allow"
+        },
+        {
+          "action": "edit",
+          "resource": "*.env.spec.jsx",
           "effect": "allow"
         }
       ]
@@ -347,6 +607,11 @@
     {
       "action": "read",
       "resource": "*.env.*",
+      "effect": "deny"
+    },
+    {
+      "action": "read",
+      "resource": "*.envrc",
       "effect": "deny"
     },
     {
@@ -420,6 +685,86 @@
       "effect": "allow"
     },
     {
+      "action": "read",
+      "resource": "*.env.sample",
+      "effect": "allow"
+    },
+    {
+      "action": "read",
+      "resource": "*.env.ts",
+      "effect": "allow"
+    },
+    {
+      "action": "read",
+      "resource": "*.env.tsx",
+      "effect": "allow"
+    },
+    {
+      "action": "read",
+      "resource": "*.env.js",
+      "effect": "allow"
+    },
+    {
+      "action": "read",
+      "resource": "*.env.jsx",
+      "effect": "allow"
+    },
+    {
+      "action": "read",
+      "resource": "*.env.mjs",
+      "effect": "allow"
+    },
+    {
+      "action": "read",
+      "resource": "*.env.cjs",
+      "effect": "allow"
+    },
+    {
+      "action": "read",
+      "resource": "*.env.d.ts",
+      "effect": "allow"
+    },
+    {
+      "action": "read",
+      "resource": "*.env.test.ts",
+      "effect": "allow"
+    },
+    {
+      "action": "read",
+      "resource": "*.env.test.tsx",
+      "effect": "allow"
+    },
+    {
+      "action": "read",
+      "resource": "*.env.test.js",
+      "effect": "allow"
+    },
+    {
+      "action": "read",
+      "resource": "*.env.test.jsx",
+      "effect": "allow"
+    },
+    {
+      "action": "read",
+      "resource": "*.env.spec.ts",
+      "effect": "allow"
+    },
+    {
+      "action": "read",
+      "resource": "*.env.spec.tsx",
+      "effect": "allow"
+    },
+    {
+      "action": "read",
+      "resource": "*.env.spec.js",
+      "effect": "allow"
+    },
+    {
+      "action": "read",
+      "resource": "*.env.spec.jsx",
+      "effect": "allow"
+    },
+    {
       "action": "edit",
       "resource": "*.env",
       "effect": "deny"
@@ -427,6 +772,11 @@
     {
       "action": "edit",
       "resource": "*.env.*",
+      "effect": "deny"
+    },
+    {
+      "action": "edit",
+      "resource": "*.envrc",
       "effect": "deny"
     },
     {

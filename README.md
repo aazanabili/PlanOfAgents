@@ -63,20 +63,38 @@ Simply copy **`opencode.json`**, **`AGENTS.md`**, and the **`.opencode/`** folde
         └── war-room.md                      # /war-room    (child session: agent war-room-council, subagent: true)
 ```
 
-### Keeping Agent Configs Out of Git (`.gitignore`)
-If you want to use this agent system inside a project **without committing agent configuration files to that project's Git repository**, add these lines to your target project's `.gitignore` (or `.git/info/exclude`):
+### Keeping Agent Configs & Generated Files Out of Git (Team Stealth Mode)
+When working inside a **team repository** and you want **zero footprint** in `git status`, commits, or `.gitignore` (neither the factory configs nor the governance/report files it generates), run the built-in local Git excluder:
 
-This repository's `.gitignore` excludes only local runtime state (`.orchestrator/`, `artifacts/`, `.worktrees/`). The block below is for the **target** project when you want to keep all agent configs out of its Git repo:
+```bash
+node .opencode/scripts/factory-mode.mjs git-hide              # Hides factory + all generated root docs & reports in .git/info/exclude
+# Or combine with startup auto-mode:
+node .opencode/scripts/factory-mode.mjs auto --hide-git
+```
+
+- Uses Git's local-only `.git/info/exclude` (never touches the team's `.gitignore` and never gets pushed).
+- Ownership enforcement in `factory-gate.mjs` (`snapshot` / `verify`) still monitors excluded governance files so `worker-executor` cannot tamper with them.
+- Optional flags: pass `--keep-docs` if you want generated project docs (`ARCHITECTURE_LOCK.md`, `DESIGN.md`, etc.) to remain visible to Git; run `git-unhide` to remove the managed block cleanly.
+
+This repository's `.gitignore` excludes only local runtime state (`.orchestrator/`, `artifacts/`, `.worktrees/`). If you prefer adding rules manually to a target project's `.gitignore` or `.git/info/exclude`, use the full block below:
 
 ```gitignore
-# OpenCode Local Agent Factory & Orchestrator Artifacts
-.opencode/
-.orchestrator/
-.worktrees/
-opencode.json
-AGENTS.md
-artifacts/qa-reports/
-artifacts/secops-reports/
+# OpenCode Local Agent Factory, Generated Governance & Orchestrator Artifacts
+/.opencode/
+/.orchestrator/
+/.worktrees/
+/opencode.json
+/AGENTS.md
+/artifacts/qa-reports/
+/artifacts/secops-reports/
+/ARCHITECTURE_LOCK.md
+/STACK_AND_PATTERNS_MATRIX.md
+/DATA_TOPOLOGY.md
+/DESIGN.md
+/PRODUCT.md
+/SECURITY_EVIDENCE_MATRIX.md
+/docs/handover.md
+/docs/adr/
 ```
 
 `.worktrees/` is created by the orchestrator's worktree protocol (`git worktree add .worktrees/<task>-<agent> HEAD`). `.orchestrator/` already covers plans (`.orchestrator/plans/`) and repair counters (`.orchestrator/state/<lineage>.json`).
@@ -152,18 +170,18 @@ Composition order for this package:
 Global `permissions` (overridable by a later agent rule):
 
 - `external_directory` `*` = `ask` for every agent. No agent frontmatter overrides this.
-- Read deny: `*.env`, `*.env.*`, `*.pem`, `*.key`, `*.jks`, `*.keystore`, `*.p8`, `*.p12`, `*.pfx`, `*.mobileprovision`, `*id_rsa*`, `*id_ed25519*`, `*.npmrc`, `*secrets/*`. Later allows: `*.env.example`, `*.env.template`.
-- Edit deny: `*.env`, `*.env.*`, `*.pem`, `*.key`, `*.jks`, `*.keystore`, `*.p8`, `*.p12`, `*.pfx`, `*.mobileprovision`, `*id_rsa*`, `*id_ed25519*`, `*.npmrc`, `*secrets/*`, `*.ssh/*`, `*.aws/*`, `.opencode/*`, `opencode.json`, `AGENTS.md`. There is no global permission allow for `.env.example` edits.
+- Read deny: `*.env`, `*.env.*`, `*.envrc`, `*.pem`, `*.key`, `*.jks`, `*.keystore`, `*.p8`, `*.p12`, `*.pfx`, `*.mobileprovision`, `*id_rsa*`, `*id_ed25519*`, `*.npmrc`, `*secrets/*`. Later allows: `*.env.example`, `*.env.template`, `*.env.sample`, and typed source/test modules (`*.env.ts`, `*.env.tsx`, `*.env.js`, `*.env.jsx`, `*.env.mjs`, `*.env.cjs`, `*.env.d.ts`, `*.env.test.*`, `*.env.spec.*`).
+- Edit deny: `*.env`, `*.env.*`, `*.envrc`, `*.pem`, `*.key`, `*.jks`, `*.keystore`, `*.p8`, `*.p12`, `*.pfx`, `*.mobileprovision`, `*id_rsa*`, `*id_ed25519*`, `*.npmrc`, `*secrets/*`, `*.ssh/*`, `*.aws/*`, `.opencode/*`, `opencode.json`, `AGENTS.md`. There is no global permission allow for `.env.example` edits.
 - Shell deny: `git reset --hard*`, `git checkout -- *`, `git clean*`, `git stash drop*`, `git stash clear*`, `git push*--force*`, `git push* -f*`, `rm -rf /*`, `rm -rf ~*`.
 - `subagent` `worker-executor` = `deny`. Only an agent rule that matches later can lift this. In this package, only `architect-orchestrator`'s `subagent: * allow` does that.
 
 `policies` (not overridable by agent rules). These patterns are written as `tool.use` resources `action:value`:
 
 - Shell hard-deny: the permission shell set above, plus `git restore*`, `git checkout -f*`, `git checkout *--force*`, `git switch --discard-changes*`, `git switch *-f*`.
-- Read hard-deny: `*.env*` (then `*.env.example*` and `*.env.template*` lift that policy deny only), `*.pem*`, `*.key*`, `*.jks*`, `*.keystore*`, `*.p8*`, `*.p12*`, `*.pfx*`, `*.mobileprovision*`, `*id_rsa*`, `*id_ed25519*`, `*.npmrc*`, `*secrets/*`, `*.ssh/*`, `*.aws/*`.
-- Edit hard-deny: `*.env*` (then `*.env.example` and `*.env.template` lift that policy deny only), `*.pem*`, `*.key*`, `*.jks*`, `*.keystore*`, `*.p8*`, `*.p12*`, `*.pfx*`, `*.mobileprovision*`, `*id_rsa*`, `*id_ed25519*`, `*.npmrc*`, `*secrets/*`, `*.ssh/*`, `*.aws/*`, `.opencode/*`, `opencode.json`, `AGENTS.md`.
+- Read hard-deny: `*.env`, `*.env.*`, `*.envrc` (then `*.env.example`, `*.env.template`, `*.env.sample`, and typed source/test `*.env.ts`/`*.env.js`/`*.env.d.ts`/`*.env.test.*`/`*.env.spec.*` lift that policy deny only), `*.pem`, `*.key`, `*.jks`, `*.keystore`, `*.p8`, `*.p12`, `*.pfx`, `*.mobileprovision`, `*id_rsa*`, `*id_ed25519*`, `*.npmrc`, `*secrets/*`, `*.ssh/*`, `*.aws/*`.
+- Edit hard-deny: `*.env`, `*.env.*`, `*.envrc` (then `*.env.example`, `*.env.template`, `*.env.sample`, and typed source/test `*.env.ts`/`*.env.js`/`*.env.d.ts`/`*.env.test.*`/`*.env.spec.*` lift that policy deny only), `*.pem`, `*.key`, `*.jks`, `*.keystore`, `*.p8`, `*.p12`, `*.pfx`, `*.mobileprovision`, `*id_rsa*`, `*id_ed25519*`, `*.npmrc`, `*secrets/*`, `*.ssh/*`, `*.aws/*`, `.opencode/*`, `opencode.json`, `AGENTS.md`.
 
-Each custom agent also repeats the secret **read** deny list in its own frontmatter, then allows `*.env.example` and `*.env.template`.
+Each custom agent also repeats the secret **read** deny list in its own frontmatter, then allows `*.env.example`, `*.env.template`, `*.env.sample`, and typed `*.env.*` code/test extensions.
 
 ### 3.1 Per-agent deltas
 
@@ -193,21 +211,21 @@ To eliminate redundant token billing and parent context bloat while keeping 100%
    - `node .opencode/scripts/factory-gate.mjs impact <files-or-terms...>` locates impacted source and test files (`<= 15` each) without scanning unrelated directories—using batched `/api/embed` with local `embeddinggemma-2:latest` (cached in `.orchestrator/state/semantic-index.json` across bounded monorepo candidates) in `hybrid` mode and falling back seamlessly in `<= 800ms` to deterministic lexical + import-graph scoring in `cloud` mode or when Ollama is unreachable.
    - `architect-orchestrator` dispatches subagents with a **Compact Task Card (`<= 10 lines`)** pointing to `.orchestrator/REPO_MAP.md` and target files on disk—never pasting policies, plans, or proposals into prompts.
    - Subagents write full proposals/reports to disk (`.orchestrator/proposals/<prefix>-*.md` or `artifacts/*`) and return a **Strict Receipt (`<= 8 lines`)** (`CONFIDENCE`, `ARTIFACT`, `OWNED_PATHS`, `CONTRACTS_CHANGED`, `CONFLICTS`, `OPEN_QUESTIONS`).
-2. **The Decision Ledger (Dual-Mode Switching, Mechanical Floor, Model Ceiling):**
-   - `node .opencode/scripts/factory-mode.mjs <auto|hybrid|cloud|status>` switches adaptive agents (`@explore`, `@general`, `mcp-seo-geo-agent`) and semantic mode between Home `Ollama` (`hybrid`) and Away-from-Home `Cloud` (`cloud`) using `.opencode/profiles.json` and persists `.orchestrator/state/mode-state.json`.
+2. **The Decision Ledger (Dual-Mode Switching, Team Stealth Exclude, Mechanical Floor, Model Ceiling):**
+   - `node .opencode/scripts/factory-mode.mjs <auto|hybrid|cloud|status|git-hide|git-unhide>` switches adaptive agents (`@explore`, `@general`, `mcp-seo-geo-agent`) and semantic mode between Home `Ollama` (`hybrid`) and Away-from-Home `Cloud` (`cloud`) using `.opencode/profiles.json` and persists `.orchestrator/state/mode-state.json`, and supports `--hide-git` / `git-hide` (with optional `--keep-docs`) to exclude all factory and generated artifacts locally via `.git/info/exclude`.
    - `node .opencode/scripts/factory-gate.mjs route <files...>` computes the mandatory **Risk-Tier Floor (`Tier 0–4`)**, **`SPECIALISTS:`**, `secopsRequired`, and `warRoomRequired`. Pure UI presentation paths (`components/`, `views/`, `screens/`, `pages/`, `widgets/`, `layouts/`, `ui/`) without backend/IPC folders or hard security/ledger symbols do not falsely escalate to `Tier 3` on display words like `balance` or `tax`.
    - **Direct-to-Plan (`SPECIALISTS: NONE`):** In `Tier 0–1`, and in `Tier 2` when the script returns `"SPECIALISTS": "NONE"` (`directPlanAllowed: true`), `architect-orchestrator` (`Pro`) authors `.orchestrator/plans/<name>.md` directly and invokes `worker-executor`.
    - **Parallel Round 1 & Conditional Round 2:** When `SPECIALISTS` is non-empty, specialists run in parallel in the main workspace using deterministic prefixes (`a3-`, `a6-`, `a5-`, `mcp-`, `a10-`). Round 2 is forbidden when all receipts return `CONFIDENCE: APPROVED` and `CONFLICTS: NONE`; it runs only for conflicting/disputing specialists (reusing `sessionID`).
    - **Adversarial War-Room Memo:** `war-room-council` returns a compact memo (`<= 350 words`) that is invalid unless it documents at least **3 falsifiable objections** (data loss, privilege/tenant break, or cost/latency blowup).
 3. **The Verification Ledger, Deterministic `qa-run` & Scripted Git State Acceptance Gate:**
    - **Deterministic QA Runner (`factory-gate.mjs qa-run`):** `qa-test-assurance` runs dynamic tests via `node .opencode/scripts/factory-gate.mjs qa-run --task <task-id> --tier <0-4> --cmd "<concise-test-cmd>"`. It computes pre/post non-secret source/test Git fingerprints (`STALE` detection, excluding parallel SecOps reports and `SECURITY_EVIDENCE_MATRIX.md`), enforces the zero-test guard on `Tier >= 2` (`FAIL` / `PARTIAL` unless `--allow-zero-tests` is passed for non-test static commands), archives full stdout/stderr to `artifacts/qa-reports/<task-id>/<run-id>/raw.log`, writes `report.json` (`schema_version: "1.0"`, `compact` mode for `Tier 0–2`, `full` for `Tier 3–4`), and returns a `<= 40`-line compressed summary so verbose test logs never bloat LLM context.
-   - **Pre-Turn Baseline Snapshot:** `node .opencode/scripts/factory-gate.mjs snapshot` (captures `PRE_HEAD=$(git rev-parse HEAD)`, SHA-256 of working + staged `PRE_PATCH=$(git diff HEAD)` per dirty file, and `PRE_UNTRACKED=$(git ls-files --others --exclude-standard)` in `.orchestrator/state/gate-latest.json`).
+   - **Pre-Turn Baseline Snapshot:** `node .opencode/scripts/factory-gate.mjs snapshot [--reset-diff]` (captures `PRE_HEAD=$(git rev-parse HEAD)`, SHA-256 of working + staged `PRE_PATCH=$(git diff HEAD)` per dirty file, and `PRE_UNTRACKED=$(git ls-files --others --exclude-standard)` in `.orchestrator/state/gate-latest.json`, while excluding heavy build directories from ignored-secret scans via Git pathspecs).
    - **Post-Turn Verification (Content Delta Calculation):** `node .opencode/scripts/factory-gate.mjs verify <agent-id[,agent-id2...]>` (accepts comma-separated IDs such as `qa-test-assurance,secops-auditor` after a parallel `Tier 1–2` verification turn)
      - **Silent Commit Detection:** Confirms `POST_HEAD == PRE_HEAD`. Any silent commit rejects the phase immediately (`SILENT_COMMIT_DETECTED`).
      - **Content-Based Delta Calculation:** Computes `DELTA_CHANGES` = every file path whose diff hunk in `git diff HEAD` changed from `PRE_PATCH` (including pre-dirty files whose content changed or was wiped), plus any path in `git ls-files --others --exclude-standard` not present in `PRE_UNTRACKED`. A pre-existing modified or untracked file is ignored by the gate ONLY if its diff hunk remains completely unchanged; any modification to its content during the turn immediately pulls it into `DELTA_CHANGES` and subjects it to ownership validation.
      - **Ownership Evaluation (Synced Across `AGENTS.md`, `architect-orchestrator.md`, and `factory-gate.mjs`):**
        - Specialists: `.orchestrator/proposals/<prefix>-*` (`a3-`, `a6-`, `a5-`, `mcp-`, `a10-`) only.
-       - Worker (`worker-executor`): Production code and `.env.example`/`.env.template` only (zero tests, zero governance). Also writes `.orchestrator/state/last-diff.patch` on `PASS`.
+       - Worker (`worker-executor`): Production code (including typed `*.env.ts` / `*.env.d.ts` schemas) and `.env.example`/`.env.template`/`.env.sample` only (zero tests, zero test-runner configs, zero governance). Also accumulates active-plan changes into `.orchestrator/state/last-diff.patch` on `PASS` across multi-phase milestones and self-healing retries (auto-resetting on a new plan file, new commit, or `snapshot --reset-diff`).
        - QA (`qa-test-assurance`): Full test allowlist (section 3.1) and `artifacts/qa-reports/*`.
        - SecOps (`secops-auditor`): `SECURITY_EVIDENCE_MATRIX.md` and `artifacts/secops-reports/*`.
        - Orchestrator (`architect-orchestrator`): `.orchestrator/*`, governance (`ARCHITECTURE_LOCK.md`, `STACK_AND_PATTERNS_MATRIX.md`, `DATA_TOPOLOGY.md`, `DESIGN.md`, `PRODUCT.md`), and ADRs (`docs/adr/*`, `docs/handover.md`).
@@ -224,7 +242,7 @@ The factory organizes all SDLC workflows into 11 Markdown commands in `.opencode
 
 | Workflow Intent | Slash Command | Orchestrator Mode | Primary Plan / Artifact | Key Gates & Verification |
 | :--- | :--- | :---: | :--- | :--- |
-| **Brownfield Project Adoption** | `/adopt` | **Mode 0** | `STACK_AND_PATTERNS_MATRIX.md`<br>`DATA_TOPOLOGY.md`<br>`DESIGN.md`<br>`ARCHITECTURE_LOCK.md` | `@explore` scans existing repo -> user approval locks `LOCKED (ADOPTED)`. Unlocks `/feature`, `/fix`, `/refactor`, and `/audit` only (command and orchestrator prompt). |
+| **Brownfield Project Adoption** | `/adopt` | **Mode 0** | `STACK_AND_PATTERNS_MATRIX.md`<br>`DATA_TOPOLOGY.md`<br>`DESIGN.md`<br>`ARCHITECTURE_LOCK.md` | `@explore` scans existing repo -> user approval locks `LOCKED (ADOPTED)`. Unlocks `/feature`, `/fix`, `/refactor`, `/ui-polish`, `/migrate`, `/audit`, and `/release`. |
 | **Greenfield Project Build** | `/new-project <vision>` | **Mode A** | `ARCHITECTURE_LOCK.md`<br>`.orchestrator/plans/<project>.md` | Stage 1A Negotiation -> Stage 1B War-Room -> Consensus Sign-Off -> Phase-Gated Worker -> 2 Milestone QA (`qa-run`) + SecOps Gates |
 | **Feature Evolution / Upgrade** | `/feature <description>` | **Mode B** | `.orchestrator/plans/feature-<name>.md` | 5-Platform Risk Tier (Tier 0–4) -> War-Room (if Tier 3/4) -> Specialist Sign-Off -> Worker -> QA/SecOps Gates |
 | **Bug Fixing & Triage** | `/fix <issue/symptoms>` | **Mode C** | `.orchestrator/plans/fix-<name>.md` | 4-Stage Isolated TDD: Multi-symptom triage -> Failing Reproduction Test First -> Single-Writer Fix -> QA PASS |
@@ -270,7 +288,7 @@ flowchart TD
     
     ReviewUser --> LockAdopted["4. Lock Architecture Baseline<br>Create ARCHITECTURE_LOCK.md with STATUS: LOCKED (ADOPTED)"]
     
-    LockAdopted --> Unlocked["5. Factory unlocked for<br>/feature, /fix, /refactor, and /audit<br>as written in adopt.md and the orchestrator prompt"]
+    LockAdopted --> Unlocked["5. Factory unlocked for<br>/feature, /fix, /refactor, /ui-polish,<br>/migrate, /audit, and /release"]
 ```
 
 ---
@@ -478,19 +496,21 @@ $env:OLLAMA_NUM_PARALLEL="1"
 ## 7. How to Use: Cheat-Sheet & Daily Commands
 
 ### Starting OpenCode in Your Target Project
-Once `opencode.json`, `AGENTS.md`, and `.opencode/` are in your project root, run the auto-switcher before launching OpenCode so it picks `hybrid` automatically at home (when Ollama is running) or `cloud` (`mimo-v2.6-flash`) when you are away:
+Once `opencode.json`, `AGENTS.md`, and `.opencode/` are in your project root, run the auto-switcher before launching OpenCode so it picks `hybrid` automatically at home (when Ollama is running) or `cloud` (`mimo-v2.6-flash`) when you are away (add `--hide-git` on team repos to keep all factory and generated files out of `git status` via `.git/info/exclude`):
 
 ```bash
-node .opencode/scripts/factory-mode.mjs auto
+node .opencode/scripts/factory-mode.mjs auto --hide-git
 opencode
 ```
 
-Manual mode commands (anytime):
+Manual mode & stealth Git commands (anytime):
 
 ```bash
-node .opencode/scripts/factory-mode.mjs status   # Inspect active profile, models, and Ollama reachability
-node .opencode/scripts/factory-mode.mjs cloud    # Force 100% Cloud mode (optional: --flash <provider/model>)
-node .opencode/scripts/factory-mode.mjs hybrid   # Force Home Hybrid mode (optional: --local ollama/<tag>)
+node .opencode/scripts/factory-mode.mjs status      # Inspect active profile, models, Ollama, and .git/info/exclude state
+node .opencode/scripts/factory-mode.mjs cloud       # Force 100% Cloud mode (optional: --flash <provider/model>)
+node .opencode/scripts/factory-mode.mjs hybrid      # Force Home Hybrid mode (optional: --local ollama/<tag>)
+node .opencode/scripts/factory-mode.mjs git-hide    # Hide factory + generated files locally via .git/info/exclude (add --keep-docs to keep docs visible)
+node .opencode/scripts/factory-mode.mjs git-unhide  # Remove the managed block from .git/info/exclude
 ```
 `default_agent` is `architect-orchestrator`, so a new session that has not selected an agent starts there. It does not replace the agent already stored on an existing session. The ten orchestrator slash commands switch the current session to `architect-orchestrator` and its pinned model. `/war-room` does not: it launches `war-room-council` in a child session and leaves the parent agent in place.
 

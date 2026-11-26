@@ -4,7 +4,7 @@
  * Zero external dependencies. Fail-closed on Git or filesystem errors.
  *
  * Subcommands:
- *   node .opencode/scripts/factory-gate.mjs snapshot [--dir <path>] [--id <id>]
+ *   node .opencode/scripts/factory-gate.mjs snapshot [--dir <path>] [--id <id>] [--reset-diff]
  *   node .opencode/scripts/factory-gate.mjs verify <agent-id[,agent-id2...]> [--dir <path>] [--id <id>]
  *   node .opencode/scripts/factory-gate.mjs route <file1> [file2 ...] [--dir <path>]
  *   node .opencode/scripts/factory-gate.mjs map [--dir <path>]
@@ -129,20 +129,36 @@ const GOVERNANCE_PATTERNS = [
 ];
 
 const SECRET_PATTERNS = [
-  ".env", ".env.*", "*.env", "*.env.*",
+  ".env", ".env.*", "*.env", "*.env.*", ".envrc", "*.envrc",
   "*.pem", "*.key", "*.jks", "*.keystore", "*.p8", "*.p12", "*.pfx",
   "*.mobileprovision", "*id_rsa*", "*id_ed25519*", "*.npmrc", "*secrets/*",
   "*.ssh/*", "*.aws/*",
 ];
 
 const ALLOWED_ENV_TEMPLATES = [
-  ".env.example", "*.env.example", ".env.template", "*.env.template",
+  ".env.example", "*.env.example",
+  ".env.template", "*.env.template",
+  ".env.sample", "*.env.sample",
 ];
+
+const ALLOWED_ENV_CODE_FILES = [
+  "*.env.ts", "*.env.tsx", "*.env.js", "*.env.jsx", "*.env.mjs", "*.env.cjs", "*.env.d.ts",
+  "*.env.test.ts", "*.env.test.tsx", "*.env.test.js", "*.env.test.jsx",
+  "*.env.spec.ts", "*.env.spec.tsx", "*.env.spec.js", "*.env.spec.jsx",
+];
+
+function isSecretFile(filePath) {
+  const norm = toPosix(filePath);
+  if (!matchesAny(norm, SECRET_PATTERNS, "i")) return false;
+  if (matchesAny(norm, ALLOWED_ENV_TEMPLATES, "i")) return false;
+  if (matchesAny(norm, ALLOWED_ENV_CODE_FILES, "i")) return false;
+  return true;
+}
 
 function isOwnedByAgent(agent, filePath) {
   const norm = toPosix(filePath);
 
-  if (matchesAny(norm, SECRET_PATTERNS, "i") && !matchesAny(norm, ALLOWED_ENV_TEMPLATES, "i")) {
+  if (isSecretFile(norm)) {
     return false;
   }
 
@@ -185,10 +201,9 @@ function isOwnedByAgent(agent, filePath) {
   }
 
   if (agent === "worker-executor") {
-    if (matchesAny(norm, ALLOWED_ENV_TEMPLATES, "i")) return true;
-    if (matchesAny(norm, SECRET_PATTERNS, "i")) return false;
     if (matchesAny(norm, GOVERNANCE_PATTERNS, "i")) return false;
     if (matchesAny(norm, QA_TEST_PATTERNS)) return false;
+    if (matchesAny(norm, ALLOWED_ENV_TEMPLATES, "i")) return true;
     return true;
   }
 
@@ -199,12 +214,39 @@ function isInternalGateFile(filePath, id) {
   const norm = toPosix(filePath);
   return (
     norm === `.orchestrator/state/gate-${id}.json` ||
+    /^\.orchestrator\/state\/gate-[^/]+\.json$/.test(norm) ||
+    norm === ".orchestrator/state/worker-session.json" ||
     norm === ".orchestrator/state/last-diff.patch" ||
     norm === ".orchestrator/state/mode-state.json" ||
     norm === ".orchestrator/state/semantic-index.json" ||
     norm === ".orchestrator/state/qa-last-summary.json"
   );
 }
+
+const IGNORED_HEAVY_PATHSPECS = [
+  ":(exclude)node_modules",
+  ":(exclude)**/node_modules",
+  ":(exclude).venv",
+  ":(exclude)venv",
+  ":(exclude)**/.venv",
+  ":(exclude)**/venv",
+  ":(exclude)target",
+  ":(exclude)dist",
+  ":(exclude)build",
+  ":(exclude).next",
+  ":(exclude).nuxt",
+  ":(exclude).turbo",
+  ":(exclude).gradle",
+  ":(exclude).worktrees",
+  ":(exclude)__pycache__",
+  ":(exclude)**/__pycache__",
+];
+
+const IGNORED_HEAVY_PREFIXES = [
+  "node_modules/", ".git/", ".venv/", "venv/", "target/",
+  "dist/", "build/", ".next/", ".nuxt/", ".turbo/", ".gradle/",
+  ".worktrees/", "__pycache__/",
+];
 
 function getTreeState(cwd, id = "latest") {
   const head = runGit(["rev-parse", "HEAD"], cwd).trim();
@@ -213,19 +255,22 @@ function getTreeState(cwd, id = "latest") {
   }
 
   const untrackedRaw = runGit(["ls-files", "--others", "--exclude-standard"], cwd);
-  const ignoredRaw = runGit(["ls-files", "--others", "--ignored", "--exclude-standard"], cwd);
-  const ignoredSecretFiles = ignoredRaw
+  const ignoredRaw = runGit(
+    ["ls-files", "--others", "--ignored", "--exclude-standard", "--", ".", ...IGNORED_HEAVY_PATHSPECS],
+    cwd
+  );
+  const ignoredProtectedFiles = ignoredRaw
     .split(/\r?\n/)
     .map((s) => toPosix(s.trim()))
-    .filter(
-      (s) =>
-        s.length > 0 &&
-        !s.startsWith("node_modules/") &&
-        !s.startsWith(".git/") &&
-        !s.startsWith("target/") &&
-        matchesAny(s, SECRET_PATTERNS, "i") &&
-        !matchesAny(s, ALLOWED_ENV_TEMPLATES, "i")
-    );
+    .filter((s) => {
+      if (s.length === 0 || IGNORED_HEAVY_PREFIXES.some((p) => s.startsWith(p))) {
+        return false;
+      }
+      const isNonTemplateSecret = isSecretFile(s);
+      const isProtectedGovernance =
+        matchesAny(s, GOVERNANCE_PATTERNS, "i") && !isInternalGateFile(s, id);
+      return isNonTemplateSecret || isProtectedGovernance;
+    });
 
   const untrackedFiles = Array.from(
     new Set([
@@ -233,7 +278,7 @@ function getTreeState(cwd, id = "latest") {
         .split(/\r?\n/)
         .map((s) => toPosix(s.trim()))
         .filter((s) => s.length > 0 && !isInternalGateFile(s, id)),
-      ...ignoredSecretFiles,
+      ...ignoredProtectedFiles,
     ])
   );
 
@@ -313,13 +358,68 @@ function formatUntrackedAsUnifiedDiff(cwd, relPath) {
   }
 }
 
-function cmdSnapshot(cwd, id) {
+function detectActivePlanFile(cwd) {
+  const plansDir = join(cwd, ".orchestrator", "plans");
+  if (!existsSync(plansDir)) return null;
+  try {
+    const candidates = [];
+    for (const entry of readdirSync(plansDir, { withFileTypes: true })) {
+      if (entry.isFile() && entry.name.toLowerCase().endsWith(".md")) {
+        const st = statSync(join(plansDir, entry.name));
+        candidates.push({ name: entry.name, mtimeMs: st.mtimeMs });
+      }
+    }
+    if (candidates.length === 0) return null;
+    candidates.sort((a, b) => b.mtimeMs - a.mtimeMs || b.name.localeCompare(a.name));
+    return candidates[0].name;
+  } catch {
+    return null;
+  }
+}
+
+function readWorkerSession(stateDir) {
+  const sessionPath = join(stateDir, "worker-session.json");
+  if (!existsSync(sessionPath)) return null;
+  try {
+    const parsed = JSON.parse(readFileSync(sessionPath, "utf8"));
+    if (parsed && typeof parsed.head === "string" && Array.isArray(parsed.touchedFiles)) {
+      return parsed;
+    }
+  } catch { }
+  return null;
+}
+
+function writeWorkerSession(stateDir, session) {
+  mkdirSync(stateDir, { recursive: true });
+  writeFileSync(join(stateDir, "worker-session.json"), JSON.stringify(session, null, 2), "utf8");
+}
+
+function cmdSnapshot(cwd, id, { resetDiff = false } = {}) {
   const stateDir = join(cwd, ".orchestrator", "state");
   mkdirSync(stateDir, { recursive: true });
   const state = getTreeState(cwd, id);
   const outPath = join(stateDir, `gate-${id}.json`);
   const serialized = JSON.stringify(state, null, 2);
   writeFileSync(outPath, serialized, "utf8");
+
+  const activePlan = detectActivePlanFile(cwd);
+  const prevSession = readWorkerSession(stateDir);
+  let diffSessionReset = false;
+  if (
+    resetDiff ||
+    !prevSession ||
+    prevSession.head !== state.head ||
+    prevSession.planFile !== activePlan
+  ) {
+    writeWorkerSession(stateDir, {
+      head: state.head,
+      planFile: activePlan,
+      touchedFiles: [],
+      updatedAt: state.timestamp,
+    });
+    diffSessionReset = true;
+  }
+
   console.log(
     JSON.stringify({
       status: "OK",
@@ -328,6 +428,7 @@ function cmdSnapshot(cwd, id) {
       snapshotSha256: sha256(serialized),
       dirtyTrackedCount: Object.keys(state.trackedDiffHashes).length,
       untrackedCount: Object.keys(state.untrackedHashes).length,
+      ...(resetDiff ? { diffSessionReset } : {}),
     })
   );
 }
@@ -403,22 +504,50 @@ function cmdVerify(cwd, agentArg, id) {
   const delta = Array.from(deltaSet).sort();
   const violations = delta.filter((f) => !agents.some((a) => isOwnedByAgent(a, f)));
 
+  let cumulativePatchFiles;
   if (agents.length === 1 && agents[0] === "worker-executor" && violations.length === 0 && delta.length > 0) {
     mkdirSync(stateDir, { recursive: true });
+    const activePlan = detectActivePlanFile(cwd);
+    const prevSession = readWorkerSession(stateDir);
+    const baseFiles =
+      prevSession && prevSession.head === post.head && prevSession.planFile === activePlan
+        ? prevSession.touchedFiles
+        : [];
+    const mergedFiles = Array.from(new Set([...baseFiles, ...delta]))
+      .filter((f) => isOwnedByAgent("worker-executor", f))
+      .sort();
+
+    writeWorkerSession(stateDir, {
+      head: post.head,
+      planFile: activePlan,
+      touchedFiles: mergedFiles,
+      updatedAt: post.timestamp,
+    });
+
     const patchChunks = [];
-    for (const f of delta) {
+    const livePatchFiles = [];
+    for (const f of mergedFiles) {
       if (f in post.untrackedHashes) {
         const uPatch = formatUntrackedAsUnifiedDiff(cwd, f);
-        if (uPatch) patchChunks.push(uPatch);
-      } else {
+        if (uPatch) {
+          patchChunks.push(uPatch);
+          livePatchFiles.push(f);
+        }
+      } else if (f in post.trackedDiffHashes) {
         const p = runGit(["diff", "HEAD", "--", f], cwd);
-        if (p) patchChunks.push(p);
+        if (p) {
+          patchChunks.push(p);
+          livePatchFiles.push(f);
+        }
       }
     }
     writeFileSync(join(stateDir, "last-diff.patch"), patchChunks.join("\n"), "utf8");
+    cumulativePatchFiles = livePatchFiles;
   }
 
   if (violations.length > 0) {
+    const touchesQaConfigOrTest =
+      agents.includes("worker-executor") && violations.some((f) => matchesAny(f, QA_TEST_PATTERNS));
     failClosed("OWNERSHIP_VIOLATION", {
       agent: agentArg,
       ...(agents.length > 1 ? { agents } : {}),
@@ -426,6 +555,11 @@ function cmdVerify(cwd, agentArg, id) {
       violations,
       untrackedViolations: violations.filter((f) => f in post.untrackedHashes),
       trackedViolations: violations.filter((f) => !(f in post.untrackedHashes)),
+      ...(touchesQaConfigOrTest
+        ? {
+          hint: "Test files and test-runner configs (vitest/playwright/jest/conftest) are owned exclusively by qa-test-assurance; delegate their creation or updates to qa-test-assurance.",
+        }
+        : {}),
     });
   }
 
@@ -435,6 +569,7 @@ function cmdVerify(cwd, agentArg, id) {
       agent: agentArg,
       ...(agents.length > 1 ? { agents } : {}),
       delta,
+      ...(cumulativePatchFiles ? { cumulativePatchFiles } : {}),
       violations: [],
     })
   );
@@ -684,7 +819,7 @@ async function detectHybridOllamaWarning(cwd) {
           usesOllama = true;
         }
       }
-    } catch {}
+    } catch { }
   }
 
   const mcpPath = join(cwd, ".opencode", "agents", "mcp-seo-geo-agent.md");
@@ -694,7 +829,7 @@ async function detectHybridOllamaWarning(cwd) {
       if (/^model:\s*ollama\//m.test(raw)) {
         usesOllama = true;
       }
-    } catch {}
+    } catch { }
   }
 
   if (!usesOllama) return null;
@@ -731,7 +866,7 @@ async function cmdMap(cwd) {
             children.push(sub.isDirectory() ? `${sub.name}/` : sub.name);
           }
         }
-      } catch {}
+      } catch { }
       topEntries.push(`- \`${entry.name}/\` (${children.slice(0, 12).join(", ")})`);
     } else {
       topEntries.push(`- \`${entry.name}\``);
@@ -756,7 +891,7 @@ async function cmdMap(cwd) {
           .map(([k, v]) => `  - \`pnpm ${k}\`: \`${v}\``)
           .join("\n");
       }
-    } catch {}
+    } catch { }
   }
 
   const govFiles = [
@@ -825,13 +960,13 @@ function walkWorkspaceFiles(cwd) {
       } else if (entry.isFile()) {
         const ext = extname(entry.name).toLowerCase();
         if (!allowedExts.has(ext)) continue;
-        if (matchesAny(rel, SECRET_PATTERNS, "i") && !matchesAny(rel, ALLOWED_ENV_TEMPLATES, "i")) continue;
+        if (isSecretFile(rel)) continue;
         try {
           const st = statSync(join(cwd, rel));
           if (st.size <= 256 * 1024) {
             files.push(toPosix(rel));
           }
-        } catch {}
+        } catch { }
       }
     }
   }
@@ -948,7 +1083,7 @@ async function cmdImpact(cwd, targets) {
           score += 3;
         }
       }
-    } catch {}
+    } catch { }
 
     if (score > 0) {
       if (isTest) testScores.set(f, score);
@@ -970,7 +1105,7 @@ async function cmdImpact(cwd, targets) {
     try {
       const ms = JSON.parse(readFileSync(modeStatePath, "utf8"));
       semanticEnabled = ms?.semanticMode === "ollama-embed";
-    } catch {}
+    } catch { }
   }
   if (existsSync(profilesPath)) {
     try {
@@ -978,7 +1113,7 @@ async function cmdImpact(cwd, targets) {
       ollamaBase = prof?.ollama?.baseURL || ollamaBase;
       embedModel = prof?.ollama?.embedModel || embedModel;
       embedTimeoutMs = prof?.ollama?.embedTimeoutMs || embedTimeoutMs;
-    } catch {}
+    } catch { }
   }
 
   const MAX_SEMANTIC_CANDIDATES = 80;
@@ -1006,7 +1141,7 @@ async function cmdImpact(cwd, targets) {
       if (existsSync(indexPath)) {
         try {
           indexCache = JSON.parse(readFileSync(indexPath, "utf8"));
-        } catch {}
+        } catch { }
       }
       let cacheUpdated = false;
 
@@ -1047,7 +1182,7 @@ async function cmdImpact(cwd, targets) {
           } else {
             missingBatch.push({ f, hash, prompt: `${f}\n${text.slice(0, 2000)}` });
           }
-        } catch {}
+        } catch { }
       }
 
       const BATCH_SIZE = 16;
@@ -1142,7 +1277,7 @@ function isQaFingerprintExcluded(filePath) {
   ) {
     return true;
   }
-  if (matchesAny(norm, SECRET_PATTERNS, "i") && !matchesAny(norm, ALLOWED_ENV_TEMPLATES, "i")) {
+  if (isSecretFile(norm)) {
     return true;
   }
   return false;
@@ -1411,11 +1546,11 @@ function cmdQaRun(cwd, opts) {
   const failures =
     primaryStatus === "FAIL" || primaryStatus === "TIMEOUT"
       ? [
-          {
-            classification: timedOut ? "environment_infrastructure" : "current_regression",
-            summary: "",
-          },
-        ]
+        {
+          classification: timedOut ? "environment_infrastructure" : "current_regression",
+          summary: "",
+        },
+      ]
       : [];
 
   if (primaryStatus === "PASS" && tierNum >= 2 && counts.unique_tests_executed === 0 && !opts.allowZeroTests) {
@@ -1554,6 +1689,7 @@ async function main() {
   const sub = args[0];
   let cwd = process.cwd();
   let id = "latest";
+  let resetDiff = false;
   const qaOpts = {};
   const rest = [];
 
@@ -1562,6 +1698,8 @@ async function main() {
       cwd = resolve(args[++i]);
     } else if (args[i] === "--id" && args[i + 1]) {
       id = args[++i];
+    } else if (args[i] === "--reset-diff") {
+      resetDiff = true;
     } else if (args[i] === "--task" && args[i + 1]) {
       qaOpts.task = args[++i];
     } else if (args[i] === "--cmd" && args[i + 1]) {
@@ -1580,7 +1718,7 @@ async function main() {
   }
 
   if (sub === "snapshot") {
-    cmdSnapshot(cwd, id);
+    cmdSnapshot(cwd, id, { resetDiff });
   } else if (sub === "verify") {
     const agent = rest[0];
     if (!agent) {

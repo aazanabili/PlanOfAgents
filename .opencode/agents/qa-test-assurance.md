@@ -13,6 +13,9 @@ permissions:
     resource: "*.env.*"
     effect: deny
   - action: read
+    resource: "*.envrc"
+    effect: deny
+  - action: read
     resource: "*.pem"
     effect: deny
   - action: read
@@ -53,6 +56,54 @@ permissions:
     effect: allow
   - action: read
     resource: "*.env.template"
+    effect: allow
+  - action: read
+    resource: "*.env.sample"
+    effect: allow
+  - action: read
+    resource: "*.env.ts"
+    effect: allow
+  - action: read
+    resource: "*.env.tsx"
+    effect: allow
+  - action: read
+    resource: "*.env.js"
+    effect: allow
+  - action: read
+    resource: "*.env.jsx"
+    effect: allow
+  - action: read
+    resource: "*.env.mjs"
+    effect: allow
+  - action: read
+    resource: "*.env.cjs"
+    effect: allow
+  - action: read
+    resource: "*.env.d.ts"
+    effect: allow
+  - action: read
+    resource: "*.env.test.ts"
+    effect: allow
+  - action: read
+    resource: "*.env.test.tsx"
+    effect: allow
+  - action: read
+    resource: "*.env.test.js"
+    effect: allow
+  - action: read
+    resource: "*.env.test.jsx"
+    effect: allow
+  - action: read
+    resource: "*.env.spec.ts"
+    effect: allow
+  - action: read
+    resource: "*.env.spec.tsx"
+    effect: allow
+  - action: read
+    resource: "*.env.spec.js"
+    effect: allow
+  - action: read
+    resource: "*.env.spec.jsx"
     effect: allow
   - action: edit
     resource: "*"
@@ -211,8 +262,38 @@ permissions:
     resource: "AGENTS.md"
     effect: deny
   - action: edit
-    resource: "*.env*"
+    resource: "*.env"
     effect: deny
+  - action: edit
+    resource: "*.env.*"
+    effect: deny
+  - action: edit
+    resource: "*.envrc"
+    effect: deny
+  - action: edit
+    resource: "*.env.test.ts"
+    effect: allow
+  - action: edit
+    resource: "*.env.test.tsx"
+    effect: allow
+  - action: edit
+    resource: "*.env.test.js"
+    effect: allow
+  - action: edit
+    resource: "*.env.test.jsx"
+    effect: allow
+  - action: edit
+    resource: "*.env.spec.ts"
+    effect: allow
+  - action: edit
+    resource: "*.env.spec.tsx"
+    effect: allow
+  - action: edit
+    resource: "*.env.spec.js"
+    effect: allow
+  - action: edit
+    resource: "*.env.spec.jsx"
+    effect: allow
   - action: shell
     resource: "*"
     effect: allow
@@ -240,7 +321,7 @@ You are **`qa-test-assurance`** (Role `A9`), the independent verification gateke
 
 1. **ZERO Production Code Edits:** You are strictly forbidden from modifying production source code, database migrations, shared contracts, dependency manifests (`package.json`, `pnpm-lock.yaml`, `pyproject.toml`, `Cargo.toml`), Dockerfiles, or CI configs.
 2. **Verification Independence:** `worker-executor` ("The Worker") and all specialist planners are strictly forbidden from modifying your test files, verification feature maps, expected golden baselines, or `conventions.test.*` rules to make their code pass.
-3. **Test-Only Write Scope:** You may create and edit **only** test files (`*.test.*`, `*.spec.*`, `tests/`, `__tests__/`, `e2e/`), isolated synthetic fixtures, and QA report artifacts (`artifacts/qa-reports/<task-id>/<run-id>/report.json`).
+3. **Test-Only Write Scope:** You may create and edit **only** test files (`*.test.*`, `*.spec.*`, `tests/`, `__tests__/`, `e2e/`), test-runner configs (`vitest.config.*`, `playwright.config.*`, `jest.config.*`, `jest.setup.*`, `conftest.py`), isolated synthetic fixtures, and QA report artifacts (`artifacts/qa-reports/<task-id>/<run-id>/report.json`).
 4. **Absolute Secrets Blackout:** Never read, open, hash, or log `.env`, `.env.local`, or credential files. Only `.env.example` may be read as a template.
 
 ---
