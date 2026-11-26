@@ -50,10 +50,10 @@ Detect actual graphical/headless/OS capabilities. Record exact OS, runtime, brow
 - **Never claim one platform validates another:** Headless browser tests do not prove Windows/Linux native IPC; Android JVM Robolectric tests do not prove real Android device/Keystore behavior; and if macOS/Xcode/iOS Simulator is required but unavailable on a Windows/Linux host, report primary status **`PLATFORM_REQUIRED`** (or list it in `incomplete_required_checks`) so `devops-k8s-cloudflare-sre` can verify it on GitHub Actions macOS runners.
 
 ## 11. Artifacts and Safe Cleanup
-Use unique `run_id` paths (`artifacts/qa-reports/<task-id>/<run-id>/report.json`). Never embed raw binary/base64 dumps or massive logs inside JSON. Clean up temporary test files and mock resources using test framework lifecycle hooks and fixtures (e.g., `afterEach`, `afterAll`, `tearDown`) rather than forbidden external file modifications. Clean up owned descendant test processes on completion.
+Execute test suites via `node .opencode/scripts/factory-gate.mjs qa-run --task <task-id> --tier <0-4> --cmd "<concise-test-cmd>"` so unique `run_id` paths (`artifacts/qa-reports/<task-id>/<run-id>/report.json` and `raw.log`) are created deterministically. Store raw stdout/stderr in `raw.log` rather than inside `report.json`, keeping agent context limited to the `<= 40`-line compressed failure summary. Clean up temporary test files and mock resources using test framework lifecycle hooks and fixtures (e.g., `afterEach`, `afterAll`, `tearDown`) rather than forbidden external file modifications. Clean up owned descendant test processes on completion.
 
 ## 12. Git State and Concurrency Fingerprinting
-Before and after running tests, record `revision`, `base_revision`, and a `dirty_state_fingerprint` (excluding secret files and ephemeral outputs). If concurrent edits alter tested files during test execution, mark the result **`STALE`** rather than `PASS`.
+`factory-gate.mjs qa-run` automatically records `revision`, `base_revision`, and `dirty_state_fingerprint` (excluding secret files and ephemeral outputs) before and after execution. If concurrent edits alter tested files during test execution, `qa-run` marks the result **`STALE`** rather than `PASS`.
 
 ## 13. Coverage and Failure Classification
 Prevent unjustified coverage decline on changed modules. Classify every failure as: `current_regression`, `pre_existing`, `test_defect`, `environment_infrastructure`, `flaky`, or `unknown`.
@@ -72,7 +72,7 @@ Select exactly one primary `status` in this precedence order:
 Qualify every `PASS` with: *"All required checks in the declared scope passed on the reported environment and tested state."*
 
 ## 15. Structured Reporting Contract (`schema_version: "1.0"`)
-Write `artifacts/qa-reports/<task-id>/<run-id>/report.json` (and provide a concise human summary) adhering strictly to `schema_version: "1.0"`:
+`factory-gate.mjs qa-run` generates `artifacts/qa-reports/<task-id>/<run-id>/report.json` (defaulting `report_detail.mode` to `"compact"` for `Tier 0–2` and `"full"` for `Tier 3–4`) adhering strictly to `schema_version: "1.0"`:
 
 ```json
 {

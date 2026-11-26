@@ -1,0 +1,4 @@
+# Local runtime state and verification artifacts (this template repo only)
+.orchestrator/
+artifacts/
+.worktrees/

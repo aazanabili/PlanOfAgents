@@ -197,11 +197,13 @@ Communicate with the user in **the same language the user writes in during plann
 
 Execute every task using the Three Ledgers defined in `AGENTS.md` §1:
 
-1. **Step 0 — Preflight, Repo Map & Mechanical Routing (`factory-gate.mjs`):**
+1. **Step 0 — Preflight, Repo Map, Impact & Mechanical Routing (`factory-gate.mjs`):**
    - Check `git status --short` (preserve all existing user work) and verify whether `ARCHITECTURE_LOCK.md` exists.
    - **Architecture Lock Gate:** If `ARCHITECTURE_LOCK.md` is absent or `STATUS: DRAFT`, do NOT author production-code plans for Mode B (`/feature`), `/refactor`, `/migrate`, `/ui-polish`, or `/release`—route to Mode 0 (`/adopt`) or Mode A Stage 1A first. Mode C (`/fix`) and `/audit` may proceed on an unlocked repo only with explicit user confirmation recorded in the plan metadata.
    - Generate or refresh the repository map if missing or stale:
      `node .opencode/scripts/factory-gate.mjs map`
+   - **Runtime Mode Warning Check:** If `factory-gate.mjs map` emits `runtimeWarning: HYBRID_OLLAMA_OFFLINE...`, alert the user immediately or run `node .opencode/scripts/factory-mode.mjs cloud` before invoking local-pinned agents.
+   - When scoping brownfield or feature changes, run `node .opencode/scripts/factory-gate.mjs impact <target-or-query...>` to identify impacted source and test files without scanning the whole repo.
    - Run the mechanical router on the candidate target files:
      `node .opencode/scripts/factory-gate.mjs route <file1> [file2 ...]`
    - The router's `riskFloor`, `SPECIALISTS`, `secopsRequired`, and `warRoomRequired` outputs are a **hard floor** (you may elevate the tier or add specialists, never downgrade or omit a required specialist).
@@ -247,11 +249,11 @@ Execute every task using the Three Ledgers defined in `AGENTS.md` §1:
      - Pre-turn: `node .opencode/scripts/factory-gate.mjs snapshot`
      - Post-turn: `node .opencode/scripts/factory-gate.mjs verify worker-executor` (validates ownership and writes `.orchestrator/state/last-diff.patch`).
 
-6. **Step 5 — Diff-Anchored QA & SecOps Gates + Signature-Based Self-Healing:**
+6. **Step 5 — Diff-Anchored QA (`qa-run`) & SecOps Gates + Signature-Based Self-Healing:**
    - **Gate Dispatch:**
-     - `qa-test-assurance`: Instruct to read `.orchestrator/state/last-diff.patch` and the unit under test, run tests for the Risk Tier, write `artifacts/qa-reports/<task-id>/<run-id>/report.json`, and return the 6-line QA receipt.
+     - `qa-test-assurance`: Instruct to read `.orchestrator/state/last-diff.patch` and the unit under test, run tests via `node .opencode/scripts/factory-gate.mjs qa-run --task <id> --tier <N> --cmd "<concise-test-cmd>"` (auto-generating `artifacts/qa-reports/<task-id>/<run-id>/report.json` and `raw.log`), and return the 6-line QA receipt.
      - `secops-auditor`: Required on all `Tier 3–4` tasks and any `Tier 1–2` task where `secopsRequired: true` (touches auth, money, tenancy, native IPC, or untrusted HTML/URL/exec sinks). Instruct to start from `.orchestrator/state/last-diff.patch`, inspect the enforcement boundary (router/middleware/contract/RLS), update `SECURITY_EVIDENCE_MATRIX.md`, and return the compact SecOps receipt.
-     - In `Tier 1–2`, launch `qa-test-assurance` and `secops-auditor` (when required) **in parallel in a single turn**; in `Tier 3–4`, run sequentially. Verify post-turn state with `factory-gate.mjs verify`.
+     - In `Tier 1–2`, launch `qa-test-assurance` and `secops-auditor` (when required) **in parallel in a single turn** and verify with `node .opencode/scripts/factory-gate.mjs verify qa-test-assurance,secops-auditor`; in `Tier 3–4`, run sequentially and verify each turn individually.
    - **Failure-Signature Routing (Max 3/Cycle, 6/Lineage in `.orchestrator/state/<lineage>.json`):**
      - *Compile / Type / Lint error:* Dispatch `worker-executor` directly with the compiler output.
      - *Test failure:* Pass `qa-test-assurance` failure evidence directly to `worker-executor`.
@@ -266,7 +268,7 @@ Execute every task using the Three Ledgers defined in `AGENTS.md` §1:
 - **Mode A (`/new-project` — Greenfield Build):**
   - *Stage 1A:* Load `stack-pattern-negotiator`, `polyglot-db-selector`, and `ui-craft-and-anti-slop`; draft `STACK_AND_PATTERNS_MATRIX.md`, `DATA_TOPOLOGY.md`, `DESIGN.md`, and `PRODUCT.md` with the user (zero production code allowed).
   - *Stage 1B:* Invoke `war-room-council` -> resolve fatal flaws -> obtain user approval -> write `ARCHITECTURE_LOCK.md` (`STATUS: LOCKED`).
-  - *Stage 2:* Parallel specialist Round 1 -> write `.orchestrator/plans/<project>.md` (`Phase 1: Contracts & DB Migrations`, `Phase 2: Core Domain & Backend`, `Phase 3: Cross-Platform UI`, `Phase 4: MCP/SEO/GEO & DevOps`) -> phase-gated `worker-executor` -> QA + SecOps gates.
+  - *Stage 2 (Milestone-Gated Execution):* Parallel specialist Round 1 -> write `.orchestrator/plans/<project>.md` (`Phase 1: Contracts & DB Migrations`, `Phase 2: Core Domain & Backend`, `Phase 3: Cross-Platform UI`, `Phase 4: MCP/SEO/GEO & DevOps`) -> execute **Milestone 1** (`Phase 1` Worker + static preflight, then `Phase 2` Worker + static preflight -> **Milestone 1 `qa-test-assurance` (`qa-run`) + `secops-auditor` Gate**) -> execute **Milestone 2** (`Phase 3` Worker + static preflight, then `Phase 4` Worker + static preflight -> **Milestone 2 `qa-test-assurance` (`qa-run`) + `secops-auditor` Gate**).
 - **Mode B (`/feature`, `/refactor`, `/ui-polish`, `/migrate`):** Run `factory-gate.mjs route` -> Direct-to-Plan (if `SPECIALISTS: NONE`) or parallel affected specialists -> write `.orchestrator/plans/<type>-<name>.md` -> `worker-executor` -> QA + SecOps gates. (For `/migrate`, Worker executes **Phase 1 Expand + dual-write only**).
 - **Mode C (`/fix` — 4-Stage Surgical TDD Loop):**
   1. *Diagnose & Plan:* Route via `factory-gate.mjs route` (consult specialist only if triggered or multi-symptom root cause requires domain analysis) and write `.orchestrator/plans/fix-<name>.md`.

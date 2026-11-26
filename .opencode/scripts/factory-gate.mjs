@@ -1,19 +1,21 @@
 #!/usr/bin/env node
 /**
- * OpenCode Autonomous Software Factory — Deterministic Gate, Router & Repo Map
+ * OpenCode Autonomous Software Factory — Deterministic Gate, Router, Repo Map, Impact & Fast-QA Runner
  * Zero external dependencies. Fail-closed on Git or filesystem errors.
  *
  * Subcommands:
  *   node .opencode/scripts/factory-gate.mjs snapshot [--dir <path>] [--id <id>]
- *   node .opencode/scripts/factory-gate.mjs verify <agent-id> [--dir <path>] [--id <id>]
- *   node .opencode/scripts/factory-gate.mjs route <file1> [file2 ...]
+ *   node .opencode/scripts/factory-gate.mjs verify <agent-id[,agent-id2...]> [--dir <path>] [--id <id>]
+ *   node .opencode/scripts/factory-gate.mjs route <file1> [file2 ...] [--dir <path>]
  *   node .opencode/scripts/factory-gate.mjs map [--dir <path>]
+ *   node .opencode/scripts/factory-gate.mjs impact <file-or-term...> [--dir <path>]
+ *   node .opencode/scripts/factory-gate.mjs qa-run --task <id> --cmd "<cmd>" [--tier <0-4>] [--timeout <sec>] [--run-id <id>] [--allow-zero-tests] [--dir <path>]
  */
 
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { basename, extname, join, resolve } from "node:path";
 
 function toPosix(p) {
   return p.replace(/\\/g, "/").replace(/^\.\//, "");
@@ -38,6 +40,19 @@ function runGit(args, cwd) {
       cwd,
       message: err instanceof Error ? err.message : String(err),
     });
+  }
+}
+
+function tryGit(args, cwd) {
+  try {
+    return execFileSync("git", args, {
+      cwd,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+      maxBuffer: 8 * 1024 * 1024,
+    }).trim();
+  } catch {
+    return null;
   }
 }
 
@@ -78,6 +93,7 @@ const QA_TEST_PATTERNS = [
   "tests/*", "*/tests/*", "__tests__/*", "*/__tests__/*",
   "e2e/*", "*/e2e/*", "src/test/*", "*/src/test/*",
   "src/androidTest/*", "*/src/androidTest/*",
+  "*Tests/*", "*UITests/*",
   "vitest.config.*", "*/vitest.config.*",
   "playwright.config.*", "*/playwright.config.*",
   "jest.config.*", "*/jest.config.*",
@@ -86,7 +102,21 @@ const QA_TEST_PATTERNS = [
   "fixtures/*", "*/fixtures/*",
 ];
 
-const WORKER_DENIED_TEST_EXTRA = ["*Tests/*", "*UITests/*"];
+const KNOWN_AGENTS = new Set([
+  "architect-orchestrator",
+  "war-room-council",
+  "polyglot-data-architect",
+  "core-backend-fintech",
+  "cross-platform-ui",
+  "mcp-seo-geo-agent",
+  "devops-k8s-cloudflare-sre",
+  "specialist",
+  "worker-executor",
+  "qa-test-assurance",
+  "secops-auditor",
+  "explore",
+  "general",
+]);
 
 const GOVERNANCE_PATTERNS = [
   ".opencode/*", "opencode.json", "AGENTS.md",
@@ -159,7 +189,6 @@ function isOwnedByAgent(agent, filePath) {
     if (matchesAny(norm, SECRET_PATTERNS, "i")) return false;
     if (matchesAny(norm, GOVERNANCE_PATTERNS, "i")) return false;
     if (matchesAny(norm, QA_TEST_PATTERNS)) return false;
-    if (matchesAny(norm, WORKER_DENIED_TEST_EXTRA)) return false;
     return true;
   }
 
@@ -170,7 +199,10 @@ function isInternalGateFile(filePath, id) {
   const norm = toPosix(filePath);
   return (
     norm === `.orchestrator/state/gate-${id}.json` ||
-    norm === ".orchestrator/state/last-diff.patch"
+    norm === ".orchestrator/state/last-diff.patch" ||
+    norm === ".orchestrator/state/mode-state.json" ||
+    norm === ".orchestrator/state/semantic-index.json" ||
+    norm === ".orchestrator/state/qa-last-summary.json"
   );
 }
 
@@ -300,7 +332,19 @@ function cmdSnapshot(cwd, id) {
   );
 }
 
-function cmdVerify(cwd, agent, id) {
+function cmdVerify(cwd, agentArg, id) {
+  const agents = String(agentArg || "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (agents.length === 0 || agents.some((a) => !KNOWN_AGENTS.has(a))) {
+    failClosed("UNKNOWN_AGENT_ID", {
+      agent: agentArg,
+      unknownAgents: agents.filter((a) => !KNOWN_AGENTS.has(a)),
+      knownAgents: Array.from(KNOWN_AGENTS),
+    });
+  }
+
   const stateDir = join(cwd, ".orchestrator", "state");
   const snapPath = join(stateDir, `gate-${id}.json`);
   if (!existsSync(snapPath)) {
@@ -310,7 +354,7 @@ function cmdVerify(cwd, agent, id) {
   let pre;
   try {
     pre = JSON.parse(readFileSync(snapPath, "utf8"));
-  } catch (err) {
+  } catch {
     failClosed("CORRUPT_SNAPSHOT", { snapshot: `gate-${id}.json` });
   }
 
@@ -322,7 +366,8 @@ function cmdVerify(cwd, agent, id) {
 
   if (pre.head !== post.head) {
     failClosed("SILENT_COMMIT_DETECTED", {
-      agent,
+      agent: agentArg,
+      ...(agents.length > 1 ? { agents } : {}),
       preHead: pre.head,
       postHead: post.head,
     });
@@ -356,9 +401,9 @@ function cmdVerify(cwd, agent, id) {
   }
 
   const delta = Array.from(deltaSet).sort();
-  const violations = delta.filter((f) => !isOwnedByAgent(agent, f));
+  const violations = delta.filter((f) => !agents.some((a) => isOwnedByAgent(a, f)));
 
-  if (agent === "worker-executor" && violations.length === 0 && delta.length > 0) {
+  if (agents.length === 1 && agents[0] === "worker-executor" && violations.length === 0 && delta.length > 0) {
     mkdirSync(stateDir, { recursive: true });
     const patchChunks = [];
     for (const f of delta) {
@@ -375,7 +420,8 @@ function cmdVerify(cwd, agent, id) {
 
   if (violations.length > 0) {
     failClosed("OWNERSHIP_VIOLATION", {
-      agent,
+      agent: agentArg,
+      ...(agents.length > 1 ? { agents } : {}),
       delta,
       violations,
       untrackedViolations: violations.filter((f) => f in post.untrackedHashes),
@@ -383,7 +429,22 @@ function cmdVerify(cwd, agent, id) {
     });
   }
 
-  console.log(JSON.stringify({ status: "PASS", agent, delta, violations: [] }));
+  console.log(
+    JSON.stringify({
+      status: "PASS",
+      agent: agentArg,
+      ...(agents.length > 1 ? { agents } : {}),
+      delta,
+      violations: [],
+    })
+  );
+}
+
+function normalizeIdentifierPath(filePath) {
+  return toPosix(filePath)
+    .replace(/([a-z0-9])([A-Z])/g, "$1-$2")
+    .replace(/([A-Z]+)([A-Z][a-z])/g, "$1-$2")
+    .toLowerCase();
 }
 
 function cmdRoute(cwd, files) {
@@ -400,11 +461,18 @@ function cmdRoute(cwd, files) {
 
   const UI_SINK_REGEX =
     /(dangerouslySetInnerHTML|innerHTML|outerHTML|v-html|\{@html|eval\s*\(|new\s+Function\s*\(|shell\.openExternal|executeJavaScript)/;
-  const FINTECH_AUTH_CONTENT_REGEX =
-    /\b(BigInt|Decimal|MinorUnits|ledger|stripe|payment|invoice|refund|payout|wallet|balance|orderTotal|calculateTotal|tax|discount|Argon2|jwt|verifyToken|tenant_id|current_tenant_id|SELECT\s+.*\s+FOR\s+UPDATE|Serializable|idempotency|fencingToken)\b/i;
+  const HARD_SECURITY_FINTECH_REGEX =
+    /\b(BigInt|Decimal|MinorUnits|ledger_postings|ledger_entries|stripe\.webhooks|Argon2|verifyToken|current_tenant_id|SELECT\s+.*\s+FOR\s+UPDATE|Serializable|fencingToken)\b/i;
+  const SOFT_FINTECH_AUTH_REGEX =
+    /\b(ledger|stripe|payment|invoice|refund|payout|wallet|balance|orderTotal|calculateTotal|tax|discount|jwt|tenant_id|idempotency)\b/i;
+  const HARD_SECURITY_FINTECH_PATH_REGEX =
+    /(^|\/|_|-)(auth|authn|authz|rbac|abac|permission|privilege|session|jwt|oauth|passkey|mfa|otp|totp|crypto|cipher|secret|api-key|apikey|private-key|secret-key|signing-key|keystore|keychain|kms|vault|stripe|ledger|transfer|deposit|withdraw|escrow|settlement|chargeback|tenant|rls|idempotenc(?:y|ies)?|idempotent|distributed-lock|redis-lock|mutex|fencing|webhook)s?(\/|_|-|\.|$)/;
+  const SOFT_COMMERCE_PATH_REGEX =
+    /(^|\/|_|-)(billing|payment|wallet|money|currency|price|pricing|order-total|cart|checkout|tax|discount|coupon|voucher|subscription|credit|debit|balance|invoice|payout|refund|commission)s?(\/|_|-|\.|$)/;
 
   for (const f of normFiles) {
     const lower = f.toLowerCase();
+    const normIdent = normalizeIdentifierPath(f);
 
     const isDoc =
       lower.endsWith(".md") ||
@@ -415,6 +483,12 @@ function cmdRoute(cwd, files) {
     if (!isDoc && riskNum < 1) {
       riskNum = 1;
     }
+
+    const isPureUiPresentationPath =
+      /(^|\/)(components|views|screens|pages|widgets|layouts|ui)(\/|$)/.test(lower) &&
+      !/(^|\/)(api|server|backend|domain|application|services|controllers|routes|workers|queues|middleware|ipc|src-tauri|electron)(\/|$)/.test(
+        lower
+      );
 
     // Tier 4 triggers: DB Migrations & Schema Cutovers
     if (
@@ -443,17 +517,23 @@ function cmdRoute(cwd, files) {
     const isPureFrontendAssetPath = /(^|\/)(i18n|locales?|translations?|assets|styles|icons|fonts)(\/|$)/.test(
       lower
     );
-    if (
-      !isPureFrontendAssetPath &&
-      /(^|\/|_|-)(auth|authn|authz|rbac|abac|permission|privilege|session|jwt|oauth|passkey|mfa|otp|totp|crypto|cipher|secret|api-key|apikey|private-key|secret-key|signing-key|keystore|keychain|kms|vault|billing|stripe|payment|ledger|wallet|money|currency|price|pricing|order-total|cart|checkout|tax|discount|coupon|voucher|subscription|credit|debit|balance|transfer|deposit|withdraw|escrow|settlement|commission|invoice|payout|refund|chargeback|tenant|rls|idempotenc|distributed-lock|redis-lock|mutex|fencing|webhook)s?(\/|_|-|\.|$)/i.test(
-        f
-      )
-    ) {
+    if (!isPureFrontendAssetPath && HARD_SECURITY_FINTECH_PATH_REGEX.test(normIdent)) {
       riskNum = Math.max(riskNum, 3);
       specialists.add("core-backend-fintech");
       secopsRequired = true;
       reasons.push(
-        `FinTech/Commerce/Auth/Tenancy/Concurrency path (${f}) -> Tier 3 + core-backend-fintech + secops`
+        `Security/Auth/Tenancy/Ledger/Concurrency path (${f}) -> Tier 3 + core-backend-fintech + secops`
+      );
+    } else if (!isPureFrontendAssetPath && !isPureUiPresentationPath && SOFT_COMMERCE_PATH_REGEX.test(normIdent)) {
+      riskNum = Math.max(riskNum, 3);
+      specialists.add("core-backend-fintech");
+      secopsRequired = true;
+      reasons.push(
+        `FinTech/Commerce path (${f}) -> Tier 3 + core-backend-fintech + secops`
+      );
+    } else if (!isPureFrontendAssetPath && isPureUiPresentationPath && SOFT_COMMERCE_PATH_REGEX.test(normIdent)) {
+      reasons.push(
+        `Pure UI presentation path (${f}) suppressed false-positive Tier 3 escalation on commerce/display filename`
       );
     }
 
@@ -534,12 +614,23 @@ function cmdRoute(cwd, files) {
               riskNum = Math.max(riskNum, 2);
               reasons.push(`Untrusted input/execution sink detected in ${f} -> secopsRequired`);
             }
-            if (FINTECH_AUTH_CONTENT_REGEX.test(content)) {
+            if (HARD_SECURITY_FINTECH_REGEX.test(content)) {
               secopsRequired = true;
               riskNum = Math.max(riskNum, 3);
               specialists.add("core-backend-fintech");
               reasons.push(
-                `Financial/Auth/Tenancy/Concurrency symbols detected in ${f} -> Tier 3 + core-backend-fintech + secops`
+                `Hard FinTech/Auth/Tenancy/Concurrency symbols detected in ${f} -> Tier 3 + core-backend-fintech + secops`
+              );
+            } else if (!isPureUiPresentationPath && SOFT_FINTECH_AUTH_REGEX.test(content)) {
+              secopsRequired = true;
+              riskNum = Math.max(riskNum, 3);
+              specialists.add("core-backend-fintech");
+              reasons.push(
+                `Financial/Auth/Tenancy symbols in non-presentation path (${f}) -> Tier 3 + core-backend-fintech + secops`
+              );
+            } else if (isPureUiPresentationPath && SOFT_FINTECH_AUTH_REGEX.test(content)) {
+              reasons.push(
+                `Pure UI presentation path (${f}) suppressed false-positive Tier 3 escalation on display terms`
               );
             }
           }
@@ -576,7 +667,53 @@ function cmdRoute(cwd, files) {
   );
 }
 
-function cmdMap(cwd) {
+async function detectHybridOllamaWarning(cwd) {
+  let usesOllama = false;
+  const opencodePath = join(cwd, "opencode.json");
+  let ollamaBase = "http://127.0.0.1:11434";
+
+  if (existsSync(opencodePath)) {
+    try {
+      const cfg = JSON.parse(readFileSync(opencodePath, "utf8"));
+      const apiBase = cfg?.provider?.ollama?.options?.baseURL;
+      if (typeof apiBase === "string" && apiBase.length > 0) {
+        ollamaBase = apiBase.replace(/\/v1\/?$/, "");
+      }
+      for (const agentCfg of Object.values(cfg?.agents || {})) {
+        if (String(agentCfg?.model || "").startsWith("ollama/")) {
+          usesOllama = true;
+        }
+      }
+    } catch {}
+  }
+
+  const mcpPath = join(cwd, ".opencode", "agents", "mcp-seo-geo-agent.md");
+  if (!usesOllama && existsSync(mcpPath)) {
+    try {
+      const raw = readFileSync(mcpPath, "utf8");
+      if (/^model:\s*ollama\//m.test(raw)) {
+        usesOllama = true;
+      }
+    } catch {}
+  }
+
+  if (!usesOllama) return null;
+
+  try {
+    const res = await fetch(`${ollamaBase}/api/tags`, {
+      method: "GET",
+      signal: AbortSignal.timeout(600),
+    });
+    if (!res.ok) {
+      return `HYBRID_OLLAMA_OFFLINE (HTTP ${res.status}): Run 'node .opencode/scripts/factory-mode.mjs cloud' or start Ollama.`;
+    }
+    return null;
+  } catch {
+    return "HYBRID_OLLAMA_OFFLINE: Run 'node .opencode/scripts/factory-mode.mjs cloud' or start Ollama.";
+  }
+}
+
+async function cmdMap(cwd) {
   const ignoreDirs = new Set([
     ".git", "node_modules", "target", "dist", "build", ".next",
     ".nuxt", ".turbo", ".venv", "venv", "__pycache__", ".gradle",
@@ -649,37 +786,820 @@ function cmdMap(cwd) {
   mkdirSync(outDir, { recursive: true });
   const outPath = join(outDir, "REPO_MAP.md");
   writeFileSync(outPath, content, "utf8");
-  console.log(JSON.stringify({ status: "OK", path: ".orchestrator/REPO_MAP.md", entries: topEntries.length }));
+
+  const runtimeWarning = await detectHybridOllamaWarning(cwd);
+  const payload = {
+    status: "OK",
+    path: ".orchestrator/REPO_MAP.md",
+    entries: topEntries.length,
+    ...(runtimeWarning ? { runtimeWarning } : {}),
+  };
+  console.log(JSON.stringify(payload));
 }
 
-const args = process.argv.slice(2);
-const sub = args[0];
-let cwd = process.cwd();
-let id = "latest";
-const rest = [];
+function walkWorkspaceFiles(cwd) {
+  const skipDirs = new Set([
+    ".git", ".opencode", ".orchestrator", ".worktrees", "artifacts",
+    "node_modules", "target", "dist", "build", ".next", ".nuxt",
+    ".turbo", ".venv", "venv", "__pycache__", ".gradle", ".idea", ".vscode",
+  ]);
+  const allowedExts = new Set([
+    ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs",
+    ".py", ".rs", ".go", ".kt", ".java", ".swift", ".dart", ".sql", ".json", ".yaml", ".yml",
+  ]);
 
-for (let i = 1; i < args.length; i++) {
-  if (args[i] === "--dir" && args[i + 1]) {
-    cwd = resolve(args[++i]);
-  } else if (args[i] === "--id" && args[i + 1]) {
-    id = args[++i];
+  const files = [];
+  function walk(dirRel) {
+    const absDir = dirRel ? join(cwd, dirRel) : cwd;
+    let entries;
+    try {
+      entries = readdirSync(absDir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      if (skipDirs.has(entry.name)) continue;
+      const rel = dirRel ? `${dirRel}/${entry.name}` : entry.name;
+      if (entry.isDirectory()) {
+        walk(rel);
+      } else if (entry.isFile()) {
+        const ext = extname(entry.name).toLowerCase();
+        if (!allowedExts.has(ext)) continue;
+        if (matchesAny(rel, SECRET_PATTERNS, "i") && !matchesAny(rel, ALLOWED_ENV_TEMPLATES, "i")) continue;
+        try {
+          const st = statSync(join(cwd, rel));
+          if (st.size <= 256 * 1024) {
+            files.push(toPosix(rel));
+          }
+        } catch {}
+      }
+    }
+  }
+  walk("");
+  return files;
+}
+
+function cosineSimilarity(a, b) {
+  if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length || a.length === 0) return 0;
+  let dot = 0;
+  let na = 0;
+  let nb = 0;
+  for (let i = 0; i < a.length; i++) {
+    dot += a[i] * b[i];
+    na += a[i] * a[i];
+    nb += b[i] * b[i];
+  }
+  const denom = Math.sqrt(na) * Math.sqrt(nb);
+  return denom === 0 ? 0 : dot / denom;
+}
+
+async function fetchOllamaEmbeddingsBatch(baseURL, model, inputs, timeoutMs = 800) {
+  if (!Array.isArray(inputs) || inputs.length === 0) return [];
+  const base = baseURL.replace(/\/$/, "");
+  const cleanInputs = inputs.map((s) => String(s).slice(0, 2000));
+  const effectiveTimeout = Math.max(timeoutMs, 1500);
+
+  // 1. Try modern batch /api/embed endpoint
+  try {
+    const res = await fetch(`${base}/api/embed`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ model, input: cleanInputs }),
+      signal: AbortSignal.timeout(effectiveTimeout),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      if (Array.isArray(data?.embeddings) && data.embeddings.length === cleanInputs.length) {
+        return data.embeddings;
+      }
+    } else if (res.status !== 404 && res.status !== 405) {
+      return null;
+    }
+  } catch {
+    return null;
+  }
+
+  // 2. Legacy Ollama fallback (/api/embeddings one-by-one)
+  const out = [];
+  for (const prompt of cleanInputs) {
+    try {
+      const res = await fetch(`${base}/api/embeddings`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ model, prompt }),
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      if (!res.ok) return null;
+      const data = await res.json();
+      if (!Array.isArray(data?.embedding)) return null;
+      out.push(data.embedding);
+    } catch {
+      return null;
+    }
+  }
+  return out;
+}
+
+function fileStem(relPath) {
+  const b = basename(relPath);
+  return b.replace(/\.(test|spec)\.[^.]+$/, "").replace(/\.[^.]+$/, "").toLowerCase();
+}
+
+async function cmdImpact(cwd, targets) {
+  if (!targets || targets.length === 0) {
+    failClosed("NO_TARGETS_PROVIDED_FOR_IMPACT");
+  }
+
+  const allFiles = walkWorkspaceFiles(cwd);
+  const normTargets = targets.map((t) => toPosix(t));
+  const targetStems = new Set(
+    normTargets
+      .flatMap((t) => [fileStem(t), ...t.toLowerCase().split(/[\/._-]+/)])
+      .filter((s) => s.length >= 3)
+  );
+
+  const testScores = new Map();
+  const sourceScores = new Map();
+
+  for (const f of allFiles) {
+    const isTest = matchesAny(f, QA_TEST_PATTERNS);
+    const lower = f.toLowerCase();
+    const stem = fileStem(f);
+    let score = 0;
+
+    if (normTargets.includes(f)) {
+      score += 100;
+    }
+    if (targetStems.has(stem)) {
+      score += 20;
+    }
+    for (const token of targetStems) {
+      if (lower.includes(token)) score += 6;
+    }
+
+    // Light import-graph & content token scan
+    try {
+      const content = readFileSync(join(cwd, f), "utf8");
+      for (const token of targetStems) {
+        const importRe = new RegExp(`(?:from|import|require)\\s*\\(?['"\`][^'"\`]*${token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}[^'"\`]*['"\`]`, "i");
+        if (importRe.test(content)) {
+          score += 15;
+        } else if (content.toLowerCase().includes(token)) {
+          score += 3;
+        }
+      }
+    } catch {}
+
+    if (score > 0) {
+      if (isTest) testScores.set(f, score);
+      else sourceScores.set(f, score);
+    }
+  }
+
+  // Optional semantic boost via local embeddinggemma-2 when mode is hybrid/ollama-embed
+  let impactMode = "lexical-import-graph";
+  const stateDir = join(cwd, ".orchestrator", "state");
+  const modeStatePath = join(stateDir, "mode-state.json");
+  const profilesPath = join(cwd, ".opencode", "profiles.json");
+  let semanticEnabled = false;
+  let ollamaBase = "http://127.0.0.1:11434";
+  let embedModel = "embeddinggemma-2:latest";
+  let embedTimeoutMs = 800;
+
+  if (existsSync(modeStatePath)) {
+    try {
+      const ms = JSON.parse(readFileSync(modeStatePath, "utf8"));
+      semanticEnabled = ms?.semanticMode === "ollama-embed";
+    } catch {}
+  }
+  if (existsSync(profilesPath)) {
+    try {
+      const prof = JSON.parse(readFileSync(profilesPath, "utf8"));
+      ollamaBase = prof?.ollama?.baseURL || ollamaBase;
+      embedModel = prof?.ollama?.embedModel || embedModel;
+      embedTimeoutMs = prof?.ollama?.embedTimeoutMs || embedTimeoutMs;
+    } catch {}
+  }
+
+  const MAX_SEMANTIC_CANDIDATES = 80;
+  if (semanticEnabled && allFiles.length > 0) {
+    const queryTextParts = [];
+    for (const t of normTargets) {
+      const abs = join(cwd, t);
+      if (existsSync(abs) && statSync(abs).isFile()) {
+        queryTextParts.push(`${t}\n${readFileSync(abs, "utf8").slice(0, 1500)}`);
+      } else {
+        queryTextParts.push(t);
+      }
+    }
+    const queryRes = await fetchOllamaEmbeddingsBatch(
+      ollamaBase,
+      embedModel,
+      [queryTextParts.join("\n---\n")],
+      embedTimeoutMs
+    );
+    const queryVec = queryRes?.[0] || null;
+    if (queryVec) {
+      impactMode = "ollama-embed";
+      const indexPath = join(stateDir, "semantic-index.json");
+      let indexCache = {};
+      if (existsSync(indexPath)) {
+        try {
+          indexCache = JSON.parse(readFileSync(indexPath, "utf8"));
+        } catch {}
+      }
+      let cacheUpdated = false;
+
+      // Select bounded candidate set so large monorepos stay fast without a hard file-count cutoff
+      let candidates;
+      if (allFiles.length <= MAX_SEMANTIC_CANDIDATES) {
+        candidates = allFiles;
+      } else {
+        const combined = [...sourceScores.entries(), ...testScores.entries()]
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, 60)
+          .map(([f]) => f);
+        const candidateSet = new Set(combined);
+        for (const f of allFiles) {
+          if (candidateSet.size >= MAX_SEMANTIC_CANDIDATES) break;
+          if (
+            matchesAny(f, QA_TEST_PATTERNS) ||
+            /(^|\/)(shared-contracts|contracts|schemas?)(\/|$)/i.test(f)
+          ) {
+            candidateSet.add(f);
+          }
+        }
+        for (const f of allFiles) {
+          if (candidateSet.size >= MAX_SEMANTIC_CANDIDATES) break;
+          candidateSet.add(f);
+        }
+        candidates = Array.from(candidateSet);
+      }
+
+      const fileVecs = new Map();
+      const missingBatch = [];
+      for (const f of candidates) {
+        try {
+          const text = readFileSync(join(cwd, f), "utf8");
+          const hash = sha256(text);
+          if (indexCache[f]?.hash === hash && Array.isArray(indexCache[f]?.vec)) {
+            fileVecs.set(f, indexCache[f].vec);
+          } else {
+            missingBatch.push({ f, hash, prompt: `${f}\n${text.slice(0, 2000)}` });
+          }
+        } catch {}
+      }
+
+      const BATCH_SIZE = 16;
+      for (let i = 0; i < missingBatch.length; i += BATCH_SIZE) {
+        const slice = missingBatch.slice(i, i + BATCH_SIZE);
+        const vecs = await fetchOllamaEmbeddingsBatch(
+          ollamaBase,
+          embedModel,
+          slice.map((item) => item.prompt),
+          embedTimeoutMs
+        );
+        if (!vecs) {
+          impactMode = "lexical-fallback";
+          break;
+        }
+        for (let j = 0; j < slice.length; j++) {
+          const item = slice[j];
+          const vec = vecs[j];
+          if (Array.isArray(vec)) {
+            fileVecs.set(item.f, vec);
+            indexCache[item.f] = { hash: item.hash, vec };
+            cacheUpdated = true;
+          }
+        }
+      }
+
+      for (const [f, vec] of fileVecs.entries()) {
+        const sim = cosineSimilarity(queryVec, vec);
+        if (sim > 0.35) {
+          const boost = Math.round(sim * 25);
+          if (matchesAny(f, QA_TEST_PATTERNS)) {
+            testScores.set(f, (testScores.get(f) || 0) + boost);
+          } else {
+            sourceScores.set(f, (sourceScores.get(f) || 0) + boost);
+          }
+        }
+      }
+
+      // Prune deleted files and cap cache size at 500 entries
+      const liveSet = new Set(allFiles);
+      for (const cachedFile of Object.keys(indexCache)) {
+        if (!liveSet.has(cachedFile)) {
+          delete indexCache[cachedFile];
+          cacheUpdated = true;
+        }
+      }
+      const cacheKeys = Object.keys(indexCache);
+      if (cacheKeys.length > 500) {
+        for (const k of cacheKeys.slice(0, cacheKeys.length - 500)) {
+          delete indexCache[k];
+        }
+        cacheUpdated = true;
+      }
+
+      if (cacheUpdated) {
+        mkdirSync(stateDir, { recursive: true });
+        writeFileSync(indexPath, JSON.stringify(indexCache), "utf8");
+      }
+    } else {
+      impactMode = "lexical-fallback";
+    }
+  }
+
+  const impactedSourceFiles = Array.from(sourceScores.entries())
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 15)
+    .map(([f]) => f);
+
+  const impactedTestFiles = Array.from(testScores.entries())
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 15)
+    .map(([f]) => f);
+
+  console.log(
+    JSON.stringify({
+      status: "OK",
+      mode: impactMode,
+      targetFiles: normTargets,
+      impactedSourceFiles,
+      impactedTestFiles,
+    })
+  );
+}
+
+function isQaFingerprintExcluded(filePath) {
+  const norm = toPosix(filePath);
+  if (
+    norm.startsWith("artifacts/qa-reports/") ||
+    norm.startsWith("artifacts/secops-reports/") ||
+    norm.startsWith(".orchestrator/state/") ||
+    norm === "SECURITY_EVIDENCE_MATRIX.md"
+  ) {
+    return true;
+  }
+  if (matchesAny(norm, SECRET_PATTERNS, "i") && !matchesAny(norm, ALLOWED_ENV_TEMPLATES, "i")) {
+    return true;
+  }
+  return false;
+}
+
+function getNonSecretDirtyFingerprint(cwd) {
+  const head = runGit(["rev-parse", "HEAD"], cwd).trim();
+  const baseRevision =
+    tryGit(["merge-base", "HEAD", "origin/master"], cwd) ||
+    tryGit(["merge-base", "HEAD", "origin/main"], cwd) ||
+    head;
+
+  const diffWorkFiles = runGit(["diff", "--name-only", "HEAD"], cwd).split(/\r?\n/);
+  const diffStagedFiles = runGit(["diff", "--cached", "--name-only", "HEAD"], cwd).split(/\r?\n/);
+  const trackedFiles = Array.from(
+    new Set(
+      [...diffWorkFiles, ...diffStagedFiles]
+        .map((s) => toPosix(s.trim()))
+        .filter((s) => s.length > 0 && !isQaFingerprintExcluded(s))
+    )
+  ).sort();
+
+  const trackedParts = [];
+  for (const f of trackedFiles) {
+    const patchWork = runGit(["diff", "HEAD", "--", f], cwd);
+    const patchStaged = runGit(["diff", "--cached", "HEAD", "--", f], cwd);
+    trackedParts.push(`T:${f}:${sha256(`${patchWork}\n---STAGED---\n${patchStaged}`)}`);
+  }
+
+  const untrackedFiles = runGit(["ls-files", "--others", "--exclude-standard"], cwd)
+    .split(/\r?\n/)
+    .map((s) => toPosix(s.trim()))
+    .filter((s) => s.length > 0 && !isQaFingerprintExcluded(s))
+    .sort();
+
+  const untrackedParts = [];
+  for (const f of untrackedFiles) {
+    const abs = join(cwd, f);
+    try {
+      const st = statSync(abs);
+      if (st.isFile()) {
+        untrackedParts.push(`U:${f}:${sha256(readFileSync(abs))}`);
+      }
+    } catch {
+      untrackedParts.push(`U:${f}:MISSING`);
+    }
+  }
+
+  const fingerprint = sha256(`${head}\n${trackedParts.join("\n")}\n${untrackedParts.join("\n")}`);
+  return { head, baseRevision, fingerprint };
+}
+
+function stripAnsi(str) {
+  return String(str || "").replace(/\x1b\[[0-9;]*[A-Za-z]/g, "");
+}
+
+function parseTestCounts(output) {
+  const clean = stripAnsi(output);
+  let passed = 0;
+  let failed = 0;
+  let skipped = 0;
+  let matched = false;
+
+  // 1. Cargo test: sum all `test result:` summary lines (counts `ignored` as skipped)
+  const cargoRe = /test result:\s+\w+\.\s+(\d+)\s+passed;\s+(\d+)\s+failed;\s+(\d+)\s+ignored;/gi;
+  const cargoMatches = Array.from(clean.matchAll(cargoRe));
+  if (cargoMatches.length > 0) {
+    matched = true;
+    for (const m of cargoMatches) {
+      passed += Number(m[1] || 0);
+      failed += Number(m[2] || 0);
+      skipped += Number(m[3] || 0);
+    }
+  }
+
+  // 2. Node built-in test runner (`node --test`): `# pass N`, `# fail N`, `# skipped N`
+  if (!matched) {
+    const nodePass = clean.match(/^#\s+pass\s+(\d+)/im);
+    const nodeFail = clean.match(/^#\s+fail\s+(\d+)/im);
+    const nodeSkip = clean.match(/^#\s+skipped\s+(\d+)/im);
+    if (nodePass || nodeFail || nodeSkip) {
+      matched = true;
+      passed = Number(nodePass?.[1] || 0);
+      failed = Number(nodeFail?.[1] || 0);
+      skipped = Number(nodeSkip?.[1] || 0);
+    }
+  }
+
+  // 3. Vitest / Jest summary line (`Tests  1 failed | 4 passed | 1 skipped` or `Tests: 1 failed, 4 passed, 5 total`)
+  if (!matched) {
+    const vitestJestLine = clean.match(/^\s*Tests:?\s+([^\r\n]+)/im);
+    if (vitestJestLine) {
+      const line = vitestJestLine[1];
+      const fM = line.match(/(\d+)\s+failed/i);
+      const pM = line.match(/(\d+)\s+passed/i);
+      const sM = line.match(/(\d+)\s+(?:skipped|pending|todo)/i);
+      if (fM || pM || sM) {
+        matched = true;
+        failed = Number(fM?.[1] || 0);
+        passed = Number(pM?.[1] || 0);
+        skipped = Number(sM?.[1] || 0);
+      }
+    }
+  }
+
+  // 4. XCTest: `Executed 12 tests, with 1 failure`
+  if (!matched) {
+    const xcMatch = clean.match(/Executed\s+(\d+)\s+tests?,\s+with\s+(\d+)\s+failures?/i);
+    if (xcMatch) {
+      matched = true;
+      const total = Number(xcMatch[1] || 0);
+      failed = Number(xcMatch[2] || 0);
+      passed = Math.max(0, total - failed);
+    }
+  }
+
+  // 5. Go test (`--- PASS:` / `--- FAIL:` / `--- SKIP:` or package-level `ok` / `FAIL`)
+  if (!matched) {
+    const goCasePass = (clean.match(/^---\s+PASS:/gm) || []).length;
+    const goCaseFail = (clean.match(/^---\s+FAIL:/gm) || []).length;
+    const goCaseSkip = (clean.match(/^---\s+SKIP:/gm) || []).length;
+    if (goCasePass + goCaseFail + goCaseSkip > 0) {
+      matched = true;
+      passed = goCasePass;
+      failed = goCaseFail;
+      skipped = goCaseSkip;
+    } else {
+      const goPkgOk = (clean.match(/^ok\s+\S+/gm) || []).length;
+      const goPkgFail = (clean.match(/^FAIL\s+\S+/gm) || []).length;
+      if (goPkgOk + goPkgFail > 0) {
+        matched = true;
+        passed = goPkgOk;
+        failed = goPkgFail;
+      }
+    }
+  }
+
+  // 6. Generic fallback (Pytest, Playwright, Flutter, Elixir ExUnit, etc.)
+  if (!matched) {
+    const pMatch = clean.match(/(\d+)\s+passed/i);
+    const fMatch = clean.match(/(\d+)\s+failed/i);
+    const sMatch = clean.match(/(\d+)\s+(?:skipped|ignored|pending)/i);
+    if (pMatch) passed = Number(pMatch[1]);
+    if (fMatch) failed = Number(fMatch[1]);
+    if (sMatch) skipped = Number(sMatch[1]);
+  }
+
+  const uniqueExecuted = passed + failed + skipped;
+  return {
+    unique_tests_executed: uniqueExecuted,
+    passed,
+    failed,
+    flaky: 0,
+    skipped,
+    not_run: 0,
+    timed_out: 0,
+    total_execution_attempts: uniqueExecuted > 0 ? 1 : 0,
+  };
+}
+
+function extractCompactSummary(output, exitCode, timedOut, maxLines = 40) {
+  const lines = output.split(/\r?\n/).map((l) => l.trimEnd());
+  if (lines.length <= maxLines) {
+    return lines.filter((l, i, arr) => l.length > 0 || (i > 0 && arr[i - 1].length > 0));
+  }
+
+  const selected = [];
+  const seen = new Set();
+  const addLine = (idx) => {
+    if (idx >= 0 && idx < lines.length && !seen.has(idx) && selected.length < maxLines) {
+      seen.add(idx);
+      selected.push(lines[idx]);
+    }
+  };
+
+  if (timedOut || exitCode !== 0) {
+    const errorMatcher = /(FAIL|ERROR|AssertionError|Expected:|Received:|Traceback|Exception|panic:|thread '.*' panicked|TypeError:|ReferenceError:|SyntaxError:|×|✕)/;
+    for (let i = 0; i < lines.length && selected.length < maxLines - 8; i++) {
+      if (errorMatcher.test(lines[i])) {
+        addLine(i - 1);
+        addLine(i);
+        addLine(i + 1);
+        addLine(i + 2);
+      }
+    }
+  }
+
+  // Always preserve trailing summary lines
+  const tailStart = Math.max(0, lines.length - 12);
+  for (let i = tailStart; i < lines.length && selected.length < maxLines; i++) {
+    addLine(i);
+  }
+
+  if (selected.length === 0) {
+    return lines.slice(-maxLines);
+  }
+  return selected.slice(0, maxLines);
+}
+
+function sanitizeSegment(val) {
+  return String(val || "").replace(/[^a-zA-Z0-9._-]/g, "-").replace(/^-+|-+$/g, "") || "default";
+}
+
+function cmdQaRun(cwd, opts) {
+  if (!opts.task) failClosed("MISSING_QA_TASK_ID", { usage: "--task <task-id> --cmd \"<command>\"" });
+  if (!opts.cmd) failClosed("MISSING_QA_COMMAND", { usage: "--task <task-id> --cmd \"<command>\"" });
+
+  const taskId = sanitizeSegment(opts.task);
+  const runId = sanitizeSegment(
+    opts.runId || `RUN-${new Date().toISOString().replace(/[-:T.Z]/g, "").slice(0, 14)}`
+  );
+  const tierNum = Math.min(4, Math.max(0, Number.isFinite(Number(opts.tier)) ? Number(opts.tier) : 2));
+  const timeoutSec = Math.min(900, Math.max(5, Number.isFinite(Number(opts.timeout)) ? Number(opts.timeout) : 120));
+
+  const preState = getNonSecretDirtyFingerprint(cwd);
+  const startedAt = new Date().toISOString();
+  const t0 = Date.now();
+
+  const shellBin = process.platform === "win32" ? "cmd.exe" : "sh";
+  const shellArgs = process.platform === "win32" ? ["/d", "/s", "/c", opts.cmd] : ["-c", opts.cmd];
+
+  const proc = spawnSync(shellBin, shellArgs, {
+    cwd,
+    encoding: "utf8",
+    timeout: timeoutSec * 1000,
+    maxBuffer: 16 * 1024 * 1024,
+  });
+
+  const elapsedSeconds = Math.max(0, Math.round((Date.now() - t0) / 1000));
+  const completedAt = new Date().toISOString();
+  const postState = getNonSecretDirtyFingerprint(cwd);
+  const stable = preState.fingerprint === postState.fingerprint;
+
+  const timedOut = Boolean(proc.error && proc.error.code === "ETIMEDOUT");
+  const exitCode = typeof proc.status === "number" ? proc.status : timedOut ? 124 : 1;
+  const combinedLog = [
+    `# Command: ${opts.cmd}`,
+    `# ExitCode: ${exitCode}${timedOut ? " (ETIMEDOUT)" : ""}`,
+    "--- STDOUT ---",
+    proc.stdout || "",
+    "--- STDERR ---",
+    proc.stderr || "",
+  ].join("\n");
+
+  let primaryStatus = "PASS";
+  const secondaryConditions = [];
+  if (!stable) primaryStatus = "STALE";
+  else if (timedOut) primaryStatus = "TIMEOUT";
+  else if (exitCode !== 0) primaryStatus = "FAIL";
+
+  const rawCombinedOutput = `${proc.stdout || ""}\n${proc.stderr || ""}`;
+  const cleanCombinedOutput = stripAnsi(rawCombinedOutput);
+  const counts = parseTestCounts(rawCombinedOutput);
+  if (timedOut) counts.timed_out = Math.max(1, counts.timed_out);
+
+  const explicitZeroTests =
+    /\b(no tests ran|collected 0 items|no test files found|0 tests? executed|0 tests? run|0 passed)\b/i.test(
+      cleanCombinedOutput
+    );
+
+  let confidence = primaryStatus === "PASS" ? "high" : "medium";
+  let confidenceRationale =
+    primaryStatus === "PASS"
+      ? "All executed checks in the declared command passed on a stable workspace state."
+      : `Runner exited with status=${primaryStatus} (code=${exitCode}); inspect summaryLines or raw.log.`;
+  const failures =
+    primaryStatus === "FAIL" || primaryStatus === "TIMEOUT"
+      ? [
+          {
+            classification: timedOut ? "environment_infrastructure" : "current_regression",
+            summary: "",
+          },
+        ]
+      : [];
+
+  if (primaryStatus === "PASS" && tierNum >= 2 && counts.unique_tests_executed === 0 && !opts.allowZeroTests) {
+    if (explicitZeroTests) {
+      primaryStatus = "FAIL";
+      secondaryConditions.push("zero_tests_executed");
+      confidence = "low";
+      confidenceRationale =
+        "Exit code 0 with 0 tests executed violates Functional Test Assurance Policy §7.";
+      failures.push({
+        classification: "test_defect",
+        summary: "Exit code 0 with 0 tests executed violates Functional Test Assurance Policy §7.",
+      });
+    } else {
+      primaryStatus = "PARTIAL";
+      secondaryConditions.push("unparsed_or_zero_test_count");
+      confidence = "low";
+      confidenceRationale =
+        "Runner exited 0 on Tier >= 2, but 0 executed tests were parsed from output; inspect raw.log or pass --allow-zero-tests for non-test static checks.";
+    }
+  }
+
+  const reportDirRel = toPosix(join("artifacts", "qa-reports", taskId, runId));
+  const reportDirAbs = join(cwd, reportDirRel);
+  mkdirSync(reportDirAbs, { recursive: true });
+
+  const rawLogRel = `${reportDirRel}/raw.log`;
+  const reportRel = `${reportDirRel}/report.json`;
+  writeFileSync(join(cwd, rawLogRel), combinedLog, "utf8");
+
+  const summaryLines = extractCompactSummary(cleanCombinedOutput, exitCode, timedOut, 40);
+  if (failures.length > 0 && !failures[0].summary) {
+    failures[0].summary = summaryLines.slice(0, 10).join("\n");
+  }
+
+  const report = {
+    schema_version: "1.0",
+    task_id: taskId,
+    run_id: runId,
+    status: primaryStatus,
+    secondary_conditions: secondaryConditions,
+    started_at: startedAt,
+    completed_at: completedAt,
+    tested_state: {
+      revision: postState.head,
+      base_revision: postState.baseRevision,
+      dirty_state_fingerprint: postState.fingerprint,
+      fingerprint_scope: ["workspace-non-secret"],
+      stable,
+    },
+    environments: [
+      {
+        platform: `${process.platform}-${process.arch}`,
+        runtime: `node-${process.version}`,
+        services: [],
+      },
+    ],
+    scope: {
+      risk_tier: `Tier ${tierNum}`,
+      changed_functionalities: [],
+      impacted_areas: [],
+      required_checks: [opts.cmd],
+      selection_rationale: "Executed via deterministic factory-gate.mjs qa-run wrapper",
+      excluded_areas: [],
+      incomplete_required_checks: [],
+    },
+    traceability: [],
+    test_changes: { created: [], updated: [], removed: [] },
+    static_checks: [],
+    commands_executed: [
+      {
+        command: opts.cmd,
+        exit_code: exitCode,
+        timed_out: timedOut,
+        elapsed_seconds: elapsedSeconds,
+      },
+    ],
+    test_results: counts,
+    coverage: {
+      available: false,
+      metric: "lines",
+      unit: "percent",
+      scope: "changed_files",
+      comparable: false,
+      before: null,
+      after: null,
+      delta: null,
+      notes: "Run coverage explicitly when required by Tier 3/4.",
+    },
+    failures,
+    pre_existing_failures: [],
+    flaky_tests: [],
+    coverage_gaps: [],
+    resource_usage: {
+      elapsed_seconds: elapsedSeconds,
+      budget_seconds: timeoutSec,
+      artifact_bytes: Buffer.byteLength(combinedLog, "utf8"),
+      limitations: [],
+    },
+    cleanup: { completed: true, remaining_resources: [] },
+    artifacts: [rawLogRel],
+    report_detail: {
+      mode: tierNum <= 2 ? "compact" : "full",
+      evidence_shortened: true,
+      omitted_counts: { raw_log_path: rawLogRel },
+    },
+    delivery: {
+      destination: reportRel,
+      state: "written_and_verified",
+    },
+    confidence,
+    confidence_rationale: confidenceRationale,
+    manager_action_required: primaryStatus === "STALE",
+    recommended_manager_actions: [],
+  };
+
+  writeFileSync(join(cwd, reportRel), `${JSON.stringify(report, null, 2)}\n`, "utf8");
+
+  console.log(
+    JSON.stringify({
+      status: primaryStatus,
+      ...(secondaryConditions.length > 0 ? { secondaryConditions } : {}),
+      stable,
+      exitCode,
+      elapsedSeconds,
+      testResults: counts,
+      reportPath: reportRel,
+      rawLogPath: rawLogRel,
+      summaryLines,
+    })
+  );
+}
+
+async function main() {
+  const args = process.argv.slice(2);
+  const sub = args[0];
+  let cwd = process.cwd();
+  let id = "latest";
+  const qaOpts = {};
+  const rest = [];
+
+  for (let i = 1; i < args.length; i++) {
+    if (args[i] === "--dir" && args[i + 1]) {
+      cwd = resolve(args[++i]);
+    } else if (args[i] === "--id" && args[i + 1]) {
+      id = args[++i];
+    } else if (args[i] === "--task" && args[i + 1]) {
+      qaOpts.task = args[++i];
+    } else if (args[i] === "--cmd" && args[i + 1]) {
+      qaOpts.cmd = args[++i];
+    } else if (args[i] === "--tier" && args[i + 1]) {
+      qaOpts.tier = args[++i];
+    } else if (args[i] === "--timeout" && args[i + 1]) {
+      qaOpts.timeout = args[++i];
+    } else if (args[i] === "--run-id" && args[i + 1]) {
+      qaOpts.runId = args[++i];
+    } else if (args[i] === "--allow-zero-tests") {
+      qaOpts.allowZeroTests = true;
+    } else {
+      rest.push(args[i]);
+    }
+  }
+
+  if (sub === "snapshot") {
+    cmdSnapshot(cwd, id);
+  } else if (sub === "verify") {
+    const agent = rest[0];
+    if (!agent) {
+      failClosed("MISSING_AGENT_ID");
+    }
+    cmdVerify(cwd, agent, id);
+  } else if (sub === "route") {
+    cmdRoute(cwd, rest);
+  } else if (sub === "map") {
+    await cmdMap(cwd);
+  } else if (sub === "impact") {
+    await cmdImpact(cwd, rest);
+  } else if (sub === "qa-run") {
+    cmdQaRun(cwd, qaOpts);
   } else {
-    rest.push(args[i]);
+    failClosed("UNKNOWN_SUBCOMMAND", { subcommand: sub });
   }
 }
 
-if (sub === "snapshot") {
-  cmdSnapshot(cwd, id);
-} else if (sub === "verify") {
-  const agent = rest[0];
-  if (!agent) {
-    failClosed("MISSING_AGENT_ID");
-  }
-  cmdVerify(cwd, agent, id);
-} else if (sub === "route") {
-  cmdRoute(cwd, rest);
-} else if (sub === "map") {
-  cmdMap(cwd);
-} else {
-  failClosed("UNKNOWN_SUBCOMMAND", { subcommand: sub });
-}
+main().catch((err) => {
+  failClosed("UNHANDLED_ERROR", { message: err instanceof Error ? err.message : String(err) });
+});

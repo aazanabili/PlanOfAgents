@@ -196,7 +196,13 @@ permissions:
     resource: "test_*.py"
     effect: deny
   - action: edit
+    resource: "*/test_*.py"
+    effect: deny
+  - action: edit
     resource: "conftest.py"
+    effect: deny
+  - action: edit
+    resource: "*/conftest.py"
     effect: deny
   - action: edit
     resource: "tests/*"
@@ -238,13 +244,25 @@ permissions:
     resource: "vitest.config.*"
     effect: deny
   - action: edit
+    resource: "*/vitest.config.*"
+    effect: deny
+  - action: edit
     resource: "playwright.config.*"
+    effect: deny
+  - action: edit
+    resource: "*/playwright.config.*"
     effect: deny
   - action: edit
     resource: "jest.config.*"
     effect: deny
   - action: edit
+    resource: "*/jest.config.*"
+    effect: deny
+  - action: edit
     resource: "jest.setup.*"
+    effect: deny
+  - action: edit
+    resource: "*/jest.setup.*"
     effect: deny
   - action: edit
     resource: "__snapshots__/*"

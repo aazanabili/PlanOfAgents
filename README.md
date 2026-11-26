@@ -1,6 +1,6 @@
-# OpenCode Project-Ready Configuration Package (10 Custom Factory Agents + 4 Preserved Built-In Agents)
+# OpenCode Project-Ready Configuration Package (v3.2 — Dual-Mode Hybrid/Cloud & Fast-QA Factory)
 
-Copy **`opencode.json`**, **`AGENTS.md`**, and **`.opencode/`** into the root of the target project. Do not copy this `README.md` or `.git/`. The tree below matches the files in this repository. OpenCode then runs the **Contract-Driven Autonomous Software Factory** across **Web + Windows + Linux + Android + Apple (iOS/macOS)**.
+Copy **`opencode.json`**, **`AGENTS.md`**, and **`.opencode/`** into the root of the target project. Do not copy this `README.md`, `.git/`, `.gitignore`, or `.gitattributes` (unless you also want LF normalization in the target repo). The tree below matches the files in this repository. OpenCode then runs the **Contract-Driven Autonomous Software Factory** across **Web + Windows + Linux + Android + Apple (iOS/macOS)**, with one-command switching between **Home Hybrid (`Ollama` + Cloud)** and **Away-from-Home (`100% Cloud`)**.
 
 ---
 
@@ -10,26 +10,28 @@ Simply copy **`opencode.json`**, **`AGENTS.md`**, and the **`.opencode/`** folde
 
 ```text
 <Your-Project-Root>/
-├── opencode.json                        # default_agent, instructions: [], policies, global permissions, built-in agent overrides
-├── AGENTS.md                            # Project Constitution, Three Ledgers & Non-Compactable Policy Packet (v3.1 Lean)
-└── .opencode/                           # Hidden OpenCode project folder containing scripts, agents, skills, commands, and rules
+├── opencode.json                        # default_agent, instructions: [], Ollama provider, explicit built-in models, policies, global permissions
+├── AGENTS.md                            # Project Constitution, Three Ledgers, Dual-Mode & Fast-QA Packet (v3.2)
+└── .opencode/                           # Hidden OpenCode project folder containing profiles, scripts, agents, skills, commands, and rules
+    ├── profiles.json                    # Dual-Mode model map (cloud default vs hybrid Home Ollama + RTX 4070 embeddings)
     ├── scripts/
-    │   └── factory-gate.mjs                 # Deterministic Git Delta Gate (snapshot, verify), File Router (route), and Repo Map (map)
+    │   ├── factory-mode.mjs             # Profile switcher & Ollama probe: auto | hybrid | cloud | status
+    │   └── factory-gate.mjs             # Deterministic Git Gate (snapshot, verify), Calibrated Router (route), Map (map), Impact (impact), & Fast-QA Runner (qa-run)
     ├── rules/
     │   ├── 01-clean-code-policy.md          # Clean Code & Hexagonal Architecture Policy (compiled into Worker & SecOps bodies)
     │   ├── 02-cross-platform-security-policy.md # Cross-Platform Security Policy (compiled into Worker & SecOps bodies)
-    │   ├── 03-functional-test-assurance-policy.md # Isolated Functional QA Policy (15 Sections + JSON Schema 1.0 + 8 States)
+    │   ├── 03-functional-test-assurance-policy.md # Isolated Functional QA Policy (15 Sections + JSON Schema 1.0 + 8 States, synced with qa-run)
     │   └── 04-universal-seo-ai-search-policy.md # Universal SEO, AI Search (GEO), MCP/WebMCP & App Store (ASO) Policy
     ├── agents/                          # 10 Custom Factory Agents (Alongside OpenCode's 4 Built-In Default Agents)
     │   ├── architect-orchestrator.md        # (Primary — Pro Tier) Chief Orchestrator O0 + A1 + A2 + A12
-    │   ├── worker-executor.md               # (Subagent — Flash Tier) "The Worker": Sole production file writer
+    │   ├── worker-executor.md               # (Subagent — Cloud Flash) "The Worker": Sole production file writer
     │   ├── war-room-council.md              # (Subagent — Pro Tier) 5-Persona Adversarial Red-Team Council
-    │   ├── polyglot-data-architect.md       # (Subagent — Flash Tier, Read-Only Planner) Data & Contracts Architect A3 + A4
+    │   ├── polyglot-data-architect.md       # (Subagent — Cloud Flash, Read-Only Planner) Data & Contracts Architect A3 + A4
     │   ├── core-backend-fintech.md          # (Subagent — Pro Tier, Read-Only Planner) Backend, Concurrency & FinTech Ledger Architect A6
-    │   ├── cross-platform-ui.md             # (Subagent — Flash Tier, Read-Only Planner) 5-Platform UI/UX Architect A5 + A7
-    │   ├── mcp-seo-geo-agent.md             # (Subagent — Flash Lite Tier, Read-Only Planner) MCP/WebMCP & SEO/GEO/ASO Specialist
-    │   ├── devops-k8s-cloudflare-sre.md     # (Subagent — Flash Tier, Read-Only Planner) DevOps, K8s & Multi-OS CI/CD Architect A10 + A11
-    │   ├── qa-test-assurance.md             # (Subagent — Flash Tier, Test-Only Writer) Isolated QA Verifier A9
+    │   ├── cross-platform-ui.md             # (Subagent — Cloud Flash, Read-Only Planner) 5-Platform UI/UX Architect A5 + A7
+    │   ├── mcp-seo-geo-agent.md             # (Subagent — Adaptive: Local Ollama in Hybrid / Cloud Flash in Cloud) MCP/WebMCP & SEO/GEO/ASO Specialist
+    │   ├── devops-k8s-cloudflare-sre.md     # (Subagent — Cloud Flash, Read-Only Planner) DevOps, K8s & Multi-OS CI/CD Architect A10 + A11
+    │   ├── qa-test-assurance.md             # (Subagent — Cloud Flash, Test-Only Writer, Compiled QA Policy) Isolated QA Verifier A9 via qa-run
     │   └── secops-auditor.md                # (Subagent — Pro Tier, Read-Only Auditor) AppSec & Clean Code Gatekeeper A8
     ├── skills/                          # Specialized Agent Skills (Loaded dynamically on demand)
     │   ├── stack-pattern-negotiator/SKILL.md
@@ -64,7 +66,7 @@ Simply copy **`opencode.json`**, **`AGENTS.md`**, and the **`.opencode/`** folde
 ### Keeping Agent Configs Out of Git (`.gitignore`)
 If you want to use this agent system inside a project **without committing agent configuration files to that project's Git repository**, add these lines to your target project's `.gitignore` (or `.git/info/exclude`):
 
-This package does not ship a `.gitignore`. The block below is a suggestion for the **target** project only.
+This repository's `.gitignore` excludes only local runtime state (`.orchestrator/`, `artifacts/`, `.worktrees/`). The block below is for the **target** project when you want to keep all agent configs out of its Git repo:
 
 ```gitignore
 # OpenCode Local Agent Factory & Orchestrator Artifacts
@@ -96,11 +98,11 @@ flowchart TD
 
     subgraph SpecialistsLayer ["2. Read-Only Domain Specialists (Proposals & Confidence Sign-Off)"]
         direction TB
-        DB["💾 polyglot-data-architect (Flash Tier)<br>• A3 PostgreSQL / Redis / BullMQ / Vector<br>• A4 API Contracts & Zod Schemas"]
+        DB["💾 polyglot-data-architect (Cloud Flash)<br>• A3 PostgreSQL / Redis / BullMQ / Vector<br>• A4 API Contracts & Zod Schemas"]
         Backend["⚡ core-backend-fintech (Pro Tier)<br>• A6 Hexagonal Domain Logic & APIs<br>• Concurrency Locks & Stripe/Ledger"]
-        UI["🎨 cross-platform-ui (Flash Tier)<br>• A5 UX/Accessibility & A7 Front-End<br>• Web + Win/Linux + Android/Apple"]
-        MCP["🌐 mcp-seo-geo-agent (Flash Lite Tier)<br>• MCP/WebMCP Server Protocols<br>• Technical SEO / GEO / ASO"]
-        DevOps["🚀 devops-k8s-cloudflare-sre (Flash Tier)<br>• A10 Docker / K8s / Multi-OS CI/CD<br>• A11 Cloudflare Zero-Trust & SRE"]
+        UI["🎨 cross-platform-ui (Cloud Flash)<br>• A5 UX/Accessibility & A7 Front-End<br>• Web + Win/Linux + Android/Apple"]
+        MCP["🌐 mcp-seo-geo-agent (Adaptive: Ollama / Cloud Flash)<br>• MCP/WebMCP Server Protocols<br>• Technical SEO / GEO / ASO"]
+        DevOps["🚀 devops-k8s-cloudflare-sre (Cloud Flash)<br>• A10 Docker / K8s / Multi-OS CI/CD<br>• A11 Cloudflare Zero-Trust & SRE"]
     end
 
     subgraph PlanFolder ["3. Central Plan of Record"]
@@ -108,11 +110,11 @@ flowchart TD
     end
 
     subgraph ExecutionLayer ["4. Single-Writer Execution (The Worker)"]
-        Worker["🔨 worker-executor (Sole Production Writer — Flash Tier)<br>• Executes only the instructed Phase N<br>• Preflight: typecheck, Biome/Oxlint/ESLint, Ruff/ty/Pyright, cargo clippy/check, incremental build"]
+        Worker["🔨 worker-executor (Sole Production Writer — Cloud Flash)<br>• Executes instructed Phase N (or single-session Tier 0–2)<br>• Preflight: typecheck, Biome/Oxlint/ESLint, Ruff/ty/Pyright, cargo clippy/check, incremental build"]
     end
 
     subgraph VerificationLayer ["5. Isolated Quality & Security Gates"]
-        QA["🧪 qa-test-assurance (Test-Only Writer — Flash Tier)<br>• Test-file allowlist in section 3.1<br>• Emits artifacts/qa-reports/task-id/run-id/report.json<br>• 8 statuses: STALE through PASS"]
+        QA["🧪 qa-test-assurance (Test-Only Writer — Cloud Flash)<br>• Test-file allowlist in section 3.1<br>• Executes via factory-gate.mjs qa-run (auto STALE + raw.log + report.json)<br>• 8 statuses: STALE through PASS"]
         SecOps["🛡️ secops-auditor (Read-Only Auditor — Pro Tier)<br>• Audits against rules 01 and 02<br>• Verdicts: confirmed, needs_validation, rejected, hardening_note<br>• Maintains SECURITY_EVIDENCE_MATRIX.md"]
     end
 
@@ -141,9 +143,9 @@ Composition order for this package:
 3. Agent rules, appended last: frontmatter in `.opencode/agents/*.md` for the 10 factory agents, and `agents.<id>.permissions` in `opencode.json` for the 4 built-ins. A later agent `allow` overrides an earlier global permission `deny`.
 4. Top-level `policies` (`tool.use`) hard-deny after that. A later policy `allow` only lifts an earlier policy `deny`. It does not grant access by itself. An agent `allow` cannot override a policy `deny`.
 
-`opencode.json` sets `"instructions": []` so `@explore`, `@general`, `war-room-council`, and `architect-orchestrator` do not pay a 45 KB static token tax on every turn. Instead, universal architectural, financial, Redis, migration, and security invariants live in `AGENTS.md` (v3.1 Lean), while the detailed enforcement clauses of `.opencode/rules/01-clean-code-policy.md` and `.opencode/rules/02-cross-platform-security-policy.md` are compiled directly into the prompt bodies of `worker-executor.md` and `secops-auditor.md` (and domain slices into each specialist's prompt body). Rule `03` is cited in `qa-test-assurance.md`, and Rule `04` in `mcp-seo-geo-agent.md`.
+`opencode.json` sets `"instructions": []` so `@explore`, `@general`, `war-room-council`, and `architect-orchestrator` do not pay a 45 KB static token tax on every turn. Instead, universal architectural, financial, Redis, migration, and security invariants live in `AGENTS.md` (v3.2), while the detailed enforcement clauses of `.opencode/rules/01-clean-code-policy.md`, `.opencode/rules/02-cross-platform-security-policy.md`, and `.opencode/rules/03-functional-test-assurance-policy.md` are compiled directly into the prompt bodies of `worker-executor.md`, `secops-auditor.md`, and `qa-test-assurance.md` (and domain slices into each specialist's prompt body). Rule `04` is cited in `mcp-seo-geo-agent.md`.
 
-`default_agent` is `architect-orchestrator`. No top-level `model` is set. Built-in agents have no `model` key in this package.
+`default_agent` is `architect-orchestrator`. No top-level `model` is set. `opencode.json` defines `provider.ollama` (`@ai-sdk/openai-compatible` at `http://127.0.0.1:11434/v1`) and pins explicit `model` keys on all 4 built-in agents (`build`, `plan`, `general`, `explore`) so `@explore` and `@general` never silently inherit `Pro` from `architect-orchestrator`. Shipped defaults use the `cloud` profile; `.opencode/scripts/factory-mode.mjs` toggles cleanly between `hybrid` and `cloud`.
 
 ### 3.0 Shared denies (exact resources in `opencode.json`)
 
@@ -173,31 +175,34 @@ Each custom agent also repeats the secret **read** deny list in its own frontmat
 | **`worker-executor`** | `subagent` | `edit *` allow, then deny secrets, governance (`.orchestrator/*`, the five root governance files, `docs/adr/*`, `docs/handover.md`, `.opencode/*`, `opencode.json`, `AGENTS.md`), `SECURITY_EVIDENCE_MATRIX.md`, `artifacts/secops-reports/*`, `artifacts/qa-reports/*`, and the test globs below. Later allows: `*.env.example`, `*.env.template`. `README.md` is not denied. | `shell *` allow, then frontmatter deny of `git reset --hard*`, `git checkout -- *`, `git clean*`, force-push, stash drop/clear, and `rm -rf`. `ask` on `git commit*`, `git push*`, `kubectl *`, `helm *`, `terraform *`, `wrangler *`, `docker push*`, `prisma migrate deploy*`. No frontmatter ask for `ssh`, `scp`, `rsync`, `alembic`, `flyway`, or `gh release`. `git restore*` / `git switch --discard-changes*` are policy-denied only. | `subagent` deny, `question` deny. `webfetch *` and `websearch *` are `ask`. |
 | **`qa-test-assurance`** | `subagent` | `edit *` deny, then allow the test globs below and `artifacts/qa-reports/*`. Later denies: `.opencode/*`, `opencode.json`, `AGENTS.md`, `*.env*`. The agent prompt is narrower than this allowlist: it names `*.test.*`, `*.spec.*`, `tests/`, `__tests__/`, `e2e/`, fixtures, and QA reports only. | `shell *` allow. No destructive-Git denies in the agent file. Policies are the hard stop. | `subagent` deny, `question` deny. `webfetch *` and `websearch *` are `ask`. |
 | **`secops-auditor`** | `subagent` | `edit *` deny, then allow `SECURITY_EVIDENCE_MATRIX.md` and `artifacts/secops-reports/*`. Later denies: `.opencode/*`, `opencode.json`, `AGENTS.md`, `*.env*`. | `shell *` allow. No scanner allowlist is pinned in the agent file or in `opencode.json`. `release.md` asks for `pnpm audit`, `cargo audit`, and the 7-day cooldown check. Rule `02` section I2 names Gitleaks and Trivy as supply-chain controls, not as permission resources. | `subagent` deny, `question` deny. Web tools stay at the base allow. Loads `deep-security-hunting` and `clean-hexagonal-enforcer` from the prompt, not from a permission rule. |
-| **Built-in `plan`** | `primary` (Tab) | This package adds no edit rules. Shipped plan policy denies project edits except files under `~/.opencode/plan`. | Shipped shell rules, minus global permission denies and policy hard-denies. | Cannot launch `worker-executor` (global deny, not overridden). Shipped policy allows questions. |
-| **Built-in `build`** | `primary` (Tab) | Escape hatch for ordinary project files, including tests and `README.md`. This package only adds edit allows for `*.env.example` and `*.env.template`. Still cannot edit `.opencode/*`, `opencode.json`, `AGENTS.md`, or the secret patterns (global permission + policy). | Shipped shell allow, minus global permission denies and policy hard-denies. | Cannot launch `worker-executor`. Can still launch other subagents. Shipped policy allows questions. |
-| **Built-in `general`** | `subagent` | This package: `edit *` deny. | This package: `shell *` deny. | Shipped policy denies questions and launching subagents. Global `worker-executor` deny also applies. |
-| **Built-in `explore`** | `subagent` | This package: `edit *` deny (also denied by the shipped explore policy). | This package: `shell *` deny. That overrides the shipped explore policy, which otherwise allows shell. | Shipped explore denies every action except shell, read, glob, grep, webfetch, websearch, and `external_directory`. This package removes shell. Question and subagent stay denied. |
+| **Built-in `plan`** | `primary` (Tab) | This package adds no edit rules. Shipped plan policy denies project edits except files under `~/.opencode/plan`. | Shipped shell rules, minus global permission denies and policy hard-denies. | Pinned to `Pro`. Cannot launch `worker-executor` (global deny, not overridden). Shipped policy allows questions. |
+| **Built-in `build`** | `primary` (Tab) | Escape hatch for ordinary project files, including tests and `README.md`. This package only adds edit allows for `*.env.example` and `*.env.template`. Still cannot edit `.opencode/*`, `opencode.json`, `AGENTS.md`, or the secret patterns (global permission + policy). | Shipped shell allow, minus global permission denies and policy hard-denies. | Pinned to `Cloud Flash`. Cannot launch `worker-executor`. Can still launch other subagents. Shipped policy allows questions. |
+| **Built-in `general`** | `subagent` | This package: `edit *` deny. | This package: `shell *` deny. | Adaptive (`ollama/mimo-v2.6:latest` in `hybrid`, `Cloud Flash` in `cloud`). Shipped policy denies questions and launching subagents. Global `worker-executor` deny also applies. |
+| **Built-in `explore`** | `subagent` | This package: `edit *` deny (also denied by the shipped explore policy). | This package: `shell *` deny. That overrides the shipped explore policy, which otherwise allows shell. | Adaptive (`ollama/mimo-v2.6:latest` in `hybrid`, `Cloud Flash` in `cloud`). Shipped explore denies every action except shell, read, glob, grep, webfetch, websearch, and `external_directory`. This package removes shell. Question and subagent stay denied. |
 
-QA permission allowlist, which `worker-executor` denies as a matching set: `*.test.ts`, `*.test.tsx`, `*.test.js`, `*.test.jsx`, `*.spec.ts`, `*.spec.tsx`, `*.spec.js`, `*.spec.jsx`, `*_test.go`, `*_test.py`, `*_test.dart`, `*_test.exs`, `*_test.rs`, `*Test.kt`, `*Tests.kt`, `*Test.java`, `*Tests.java`, `*Tests.swift`, `test_*.py`, `conftest.py`, `tests/*`, `*/tests/*`, `__tests__/*`, `*/__tests__/*`, `e2e/*`, `*/e2e/*`, `src/test/*`, `*/src/test/*`, `src/androidTest/*`, `*/src/androidTest/*`, `vitest.config.*`, `playwright.config.*`, `jest.config.*`, `jest.setup.*`, `__snapshots__/*`, `*/__snapshots__/*`, `*.snap`, `fixtures/*`, `*/fixtures/*`. Worker also denies `*Tests/*` and `*UITests/*`, which QA does not allow.
+QA permission allowlist, which `worker-executor` denies as a matching set: `*.test.ts`, `*.test.tsx`, `*.test.js`, `*.test.jsx`, `*.spec.ts`, `*.spec.tsx`, `*.spec.js`, `*.spec.jsx`, `*_test.go`, `*_test.py`, `*_test.dart`, `*_test.exs`, `*_test.rs`, `*Test.kt`, `*Tests.kt`, `*Test.java`, `*Tests.java`, `*Tests.swift`, `test_*.py`, `*/test_*.py`, `conftest.py`, `*/conftest.py`, `tests/*`, `*/tests/*`, `__tests__/*`, `*/__tests__/*`, `e2e/*`, `*/e2e/*`, `src/test/*`, `*/src/test/*`, `src/androidTest/*`, `*/src/androidTest/*`, `*Tests/*`, `*UITests/*`, `vitest.config.*`, `*/vitest.config.*`, `playwright.config.*`, `*/playwright.config.*`, `jest.config.*`, `*/jest.config.*`, `jest.setup.*`, `*/jest.setup.*`, `__snapshots__/*`, `*/__snapshots__/*`, `*.snap`, `fixtures/*`, `*/fixtures/*`.
 
 `build` and `plan` are not inside the Single-Writer flow. Switching to `build` with `Tab` is an explicit escape hatch. It does not lift policy denies on factory governance files or secrets.
 
-### 3.2 The Three Ledgers, Scripted Git Delta Gate (`factory-gate.mjs`) & Safe Worktree Protocol
+### 3.2 The Three Ledgers, Scripted Git/QA Engine (`factory-gate.mjs`) & Dual-Mode Switcher (`factory-mode.mjs`)
 
-To eliminate redundant token billing and parent context bloat while keeping 100% of quality and security gates, `AGENTS.md` and `architect-orchestrator.md` enforce **Three Ledgers** backed by `.opencode/scripts/factory-gate.mjs`:
+To eliminate redundant token billing and parent context bloat while keeping 100% of quality and security gates, `AGENTS.md` and `architect-orchestrator.md` enforce **Three Ledgers** backed by `.opencode/scripts/factory-gate.mjs` (6 subcommands) and `.opencode/scripts/factory-mode.mjs`:
 
-1. **The Context Ledger (Pointer-Only IPC):**
-   - `node .opencode/scripts/factory-gate.mjs map` generates `.orchestrator/REPO_MAP.md` from workspace manifests.
+1. **The Context Ledger (Pointer-Only IPC & Impact Scoping):**
+   - `node .opencode/scripts/factory-gate.mjs map` generates `.orchestrator/REPO_MAP.md` from workspace manifests and checks whether any active agent is pinned to `ollama/*` while Ollama is offline (`runtimeWarning: HYBRID_OLLAMA_OFFLINE`).
+   - `node .opencode/scripts/factory-gate.mjs impact <files-or-terms...>` locates impacted source and test files (`<= 15` each) without scanning unrelated directories—using batched `/api/embed` with local `embeddinggemma-2:latest` (cached in `.orchestrator/state/semantic-index.json` across bounded monorepo candidates) in `hybrid` mode and falling back seamlessly in `<= 800ms` to deterministic lexical + import-graph scoring in `cloud` mode or when Ollama is unreachable.
    - `architect-orchestrator` dispatches subagents with a **Compact Task Card (`<= 10 lines`)** pointing to `.orchestrator/REPO_MAP.md` and target files on disk—never pasting policies, plans, or proposals into prompts.
    - Subagents write full proposals/reports to disk (`.orchestrator/proposals/<prefix>-*.md` or `artifacts/*`) and return a **Strict Receipt (`<= 8 lines`)** (`CONFIDENCE`, `ARTIFACT`, `OWNED_PATHS`, `CONTRACTS_CHANGED`, `CONFLICTS`, `OPEN_QUESTIONS`).
-2. **The Decision Ledger (Mechanical Floor, Model Ceiling):**
-   - `node .opencode/scripts/factory-gate.mjs route <files...>` computes the mandatory **Risk-Tier Floor (`Tier 0–4`)**, **`SPECIALISTS:`**, `secopsRequired`, and `warRoomRequired`.
+2. **The Decision Ledger (Dual-Mode Switching, Mechanical Floor, Model Ceiling):**
+   - `node .opencode/scripts/factory-mode.mjs <auto|hybrid|cloud|status>` switches adaptive agents (`@explore`, `@general`, `mcp-seo-geo-agent`) and semantic mode between Home `Ollama` (`hybrid`) and Away-from-Home `Cloud` (`cloud`) using `.opencode/profiles.json` and persists `.orchestrator/state/mode-state.json`.
+   - `node .opencode/scripts/factory-gate.mjs route <files...>` computes the mandatory **Risk-Tier Floor (`Tier 0–4`)**, **`SPECIALISTS:`**, `secopsRequired`, and `warRoomRequired`. Pure UI presentation paths (`components/`, `views/`, `screens/`, `pages/`, `widgets/`, `layouts/`, `ui/`) without backend/IPC folders or hard security/ledger symbols do not falsely escalate to `Tier 3` on display words like `balance` or `tax`.
    - **Direct-to-Plan (`SPECIALISTS: NONE`):** In `Tier 0–1`, and in `Tier 2` when the script returns `"SPECIALISTS": "NONE"` (`directPlanAllowed: true`), `architect-orchestrator` (`Pro`) authors `.orchestrator/plans/<name>.md` directly and invokes `worker-executor`.
    - **Parallel Round 1 & Conditional Round 2:** When `SPECIALISTS` is non-empty, specialists run in parallel in the main workspace using deterministic prefixes (`a3-`, `a6-`, `a5-`, `mcp-`, `a10-`). Round 2 is forbidden when all receipts return `CONFIDENCE: APPROVED` and `CONFLICTS: NONE`; it runs only for conflicting/disputing specialists (reusing `sessionID`).
    - **Adversarial War-Room Memo:** `war-room-council` returns a compact memo (`<= 350 words`) that is invalid unless it documents at least **3 falsifiable objections** (data loss, privilege/tenant break, or cost/latency blowup).
-3. **The Verification Ledger & Scripted Git State Acceptance Gate:**
+3. **The Verification Ledger, Deterministic `qa-run` & Scripted Git State Acceptance Gate:**
+   - **Deterministic QA Runner (`factory-gate.mjs qa-run`):** `qa-test-assurance` runs dynamic tests via `node .opencode/scripts/factory-gate.mjs qa-run --task <task-id> --tier <0-4> --cmd "<concise-test-cmd>"`. It computes pre/post non-secret source/test Git fingerprints (`STALE` detection, excluding parallel SecOps reports and `SECURITY_EVIDENCE_MATRIX.md`), enforces the zero-test guard on `Tier >= 2` (`FAIL` / `PARTIAL` unless `--allow-zero-tests` is passed for non-test static commands), archives full stdout/stderr to `artifacts/qa-reports/<task-id>/<run-id>/raw.log`, writes `report.json` (`schema_version: "1.0"`, `compact` mode for `Tier 0–2`, `full` for `Tier 3–4`), and returns a `<= 40`-line compressed summary so verbose test logs never bloat LLM context.
    - **Pre-Turn Baseline Snapshot:** `node .opencode/scripts/factory-gate.mjs snapshot` (captures `PRE_HEAD=$(git rev-parse HEAD)`, SHA-256 of working + staged `PRE_PATCH=$(git diff HEAD)` per dirty file, and `PRE_UNTRACKED=$(git ls-files --others --exclude-standard)` in `.orchestrator/state/gate-latest.json`).
-   - **Post-Turn Verification (Content Delta Calculation):** `node .opencode/scripts/factory-gate.mjs verify <agent-id>`
+   - **Post-Turn Verification (Content Delta Calculation):** `node .opencode/scripts/factory-gate.mjs verify <agent-id[,agent-id2...]>` (accepts comma-separated IDs such as `qa-test-assurance,secops-auditor` after a parallel `Tier 1–2` verification turn)
      - **Silent Commit Detection:** Confirms `POST_HEAD == PRE_HEAD`. Any silent commit rejects the phase immediately (`SILENT_COMMIT_DETECTED`).
      - **Content-Based Delta Calculation:** Computes `DELTA_CHANGES` = every file path whose diff hunk in `git diff HEAD` changed from `PRE_PATCH` (including pre-dirty files whose content changed or was wiped), plus any path in `git ls-files --others --exclude-standard` not present in `PRE_UNTRACKED`. A pre-existing modified or untracked file is ignored by the gate ONLY if its diff hunk remains completely unchanged; any modification to its content during the turn immediately pulls it into `DELTA_CHANGES` and subjects it to ownership validation.
      - **Ownership Evaluation (Synced Across `AGENTS.md`, `architect-orchestrator.md`, and `factory-gate.mjs`):**
@@ -220,7 +225,7 @@ The factory organizes all SDLC workflows into 11 Markdown commands in `.opencode
 | Workflow Intent | Slash Command | Orchestrator Mode | Primary Plan / Artifact | Key Gates & Verification |
 | :--- | :--- | :---: | :--- | :--- |
 | **Brownfield Project Adoption** | `/adopt` | **Mode 0** | `STACK_AND_PATTERNS_MATRIX.md`<br>`DATA_TOPOLOGY.md`<br>`DESIGN.md`<br>`ARCHITECTURE_LOCK.md` | `@explore` scans existing repo -> user approval locks `LOCKED (ADOPTED)`. Unlocks `/feature`, `/fix`, `/refactor`, and `/audit` only (command and orchestrator prompt). |
-| **Greenfield Project Build** | `/new-project <vision>` | **Mode A** | `ARCHITECTURE_LOCK.md`<br>`.orchestrator/plans/<project>.md` | Stage 1A Negotiation -> Stage 1B War-Room -> Consensus Sign-Off -> Worker -> QA/SecOps Gates |
+| **Greenfield Project Build** | `/new-project <vision>` | **Mode A** | `ARCHITECTURE_LOCK.md`<br>`.orchestrator/plans/<project>.md` | Stage 1A Negotiation -> Stage 1B War-Room -> Consensus Sign-Off -> Phase-Gated Worker -> 2 Milestone QA (`qa-run`) + SecOps Gates |
 | **Feature Evolution / Upgrade** | `/feature <description>` | **Mode B** | `.orchestrator/plans/feature-<name>.md` | 5-Platform Risk Tier (Tier 0–4) -> War-Room (if Tier 3/4) -> Specialist Sign-Off -> Worker -> QA/SecOps Gates |
 | **Bug Fixing & Triage** | `/fix <issue/symptoms>` | **Mode C** | `.orchestrator/plans/fix-<name>.md` | 4-Stage Isolated TDD: Multi-symptom triage -> Failing Reproduction Test First -> Single-Writer Fix -> QA PASS |
 | **UI Polish & Anti-Slop** | `/ui-polish <target>` | **UI Craft Gate** | `.orchestrator/plans/ui-polish-<name>.md` | Tier 1 by default -> WCAG 2.2 AA, RTL, Anti-Slop, native craft -> QA. Escalate to Tier 3 + `secops-auditor` if money, permissions, or auth display changes |
@@ -305,17 +310,28 @@ sequenceDiagram
     end
     Arch->>Arch: Write exhaustive master plan in .orchestrator/plans/<project>.md
 
-    loop Phase by Phase Execution
-        Arch->>Worker: Command Worker to execute Phase N steps
-        Worker->>Worker: Write production code & run typecheck/build
-        Worker-->>Arch: Phase N complete [x]
-        Arch->>QA: Execute Risk-Tiered QA test suite
-        QA-->>Arch: QA report.json (PASS / FAIL)
-        Arch->>Sec: Run AppSec & Clean Code verification
+    rect rgb(245, 248, 255)
+        Note over Arch, Sec: Milestone 1: Phase 1 (Contracts & DB) + Phase 2 (Core Domain & Backend)
+        Arch->>Worker: Phase 1 & Phase 2 + static preflight (typecheck/lint/build)
+        Worker-->>Arch: Milestone 1 Code Ready [x]
+        Arch->>QA: Milestone 1 QA via factory-gate.mjs qa-run
+        QA-->>Arch: Compact QA receipt (PASS / FAIL)
+        Arch->>Sec: Milestone 1 AppSec & Clean Code verification
         Sec-->>Arch: Update SECURITY_EVIDENCE_MATRIX.md
-        opt Bounded Self-Healing (3 per cycle, 6 per lineage in .orchestrator/state)
-            Arch->>Worker: Dispatch diagnosis and fix failure
-        end
+    end
+
+    rect rgb(245, 255, 248)
+        Note over Arch, Sec: Milestone 2: Phase 3 (Cross-Platform UI) + Phase 4 (MCP/SEO & DevOps)
+        Arch->>Worker: Phase 3 & Phase 4 + static preflight (typecheck/lint/build)
+        Worker-->>Arch: Milestone 2 Code Ready [x]
+        Arch->>QA: Milestone 2 Integration QA via factory-gate.mjs qa-run
+        QA-->>Arch: Compact QA receipt (PASS / FAIL)
+        Arch->>Sec: Milestone 2 Final AppSec & Clean Code audit
+        Sec-->>Arch: Update SECURITY_EVIDENCE_MATRIX.md
+    end
+
+    opt Bounded Self-Healing (3 per cycle, 6 per lineage in .orchestrator/state)
+        Arch->>Worker: Dispatch diagnosis and fix failure
     end
 
     Arch->>User: Delivery Summary (Strict 5-Bullet Final Report)
@@ -425,43 +441,56 @@ flowchart LR
 
 ---
 
-## 6. Recommended Model Tier Matrix (`Pro` vs. `Flash` vs. `Flash Lite`)
+## 6. Dual-Mode Model Tier Matrix (`CLOUD` Default vs. `HYBRID` Home Ollama)
 
-The 10 factory agents pin `model` in `.opencode/agents/*.md`. This package does not measure token cost, so it does not claim a savings percentage. The three pinned IDs are:
-- **`Pro` Tier (`xiaomi-token-plan-ams/mimo-v2.6-pro`):** Orchestration, war-room adversarial debate, complex backend concurrency/fintech, and AppSec audits.
-- **`Flash` Tier (`minimax/MiniMax-M3.1-Flash`):** Single-writer production code execution, schemas/data, UI/UX architecture, DevOps, and QA test suites.
-- **`Flash Lite` Tier (`opencode/glm-5.3-flash-free`):** Protocol templates, SEO/GEO metadata, sitemaps, and robots.txt.
+The factory separates **reasoning-critical agents** (always kept on Cloud `Pro` / `Cloud Flash` to guarantee zero accuracy drop) from **adaptive helper agents** (`@explore`, `@general`, `mcp-seo-geo-agent`) and **semantic impact indexing** (`embeddinggemma-2:latest`), which switch cleanly between `HYBRID` (at home with a local GPU like RTX 4070) and `CLOUD` (away from home, default shipped state) via `.opencode/profiles.json` and `.opencode/scripts/factory-mode.mjs`:
 
-| Agent File (`.opencode/agents/`) | Active Pinned Model | Assigned Tier | Token Volume | Why This Tier Is Optimal |
-| :--- | :--- | :---: | :---: | :--- |
-| **`architect-orchestrator.md`** | `xiaomi-token-plan-ams/mimo-v2.6-pro` | **`Pro`** | Low – Medium | Central brain: negotiates stack, resolves inter-specialist disputes, provides Manager recommendations to the user, and authors the master blueprint in `.orchestrator/plans/<name>.md`. |
-| **`war-room-council.md`** | `xiaomi-token-plan-ams/mimo-v2.6-pro` | **`Pro`** | Very Low (Rarely invoked) | Simulates 5 adversarial personas from First Principles to expose fatal flaws and second-order scaling/security disasters before locking architecture. |
-| **`core-backend-fintech.md`** | `xiaomi-token-plan-ams/mimo-v2.6-pro` | **`Pro`** | Low (Read-Only Planner) | Designs distributed concurrency locks, fencing tokens, `BullMQ` workflows, and `BigInt` Double-Entry financial ledgers where a single logic flaw is catastrophic. |
-| **`secops-auditor.md`** | `xiaomi-token-plan-ams/mimo-v2.6-pro` | **`Pro`** | Low – Medium | Hunts multi-file vulnerabilities (`IDOR`, `Tauri/Electron IPC Escape`, `Race Conditions`, `Tenant Isolation Leaks`) and eliminates false positives via adversarial disproval. |
-| **`worker-executor.md`** ("The Worker") | `minimax/MiniMax-M3.1-Flash` | **`Flash`** | High (executes every phase) | Executes only the instructed phase of `.orchestrator/plans/<name>.md`. Prompt preflight is `typecheck`, Biome/Oxlint/ESLint, Ruff/ty/Pyright, `cargo clippy`/`cargo check`, and incremental `build`. Prompt skills: `clean-hexagonal-enforcer` for backend/shared code, `ui-craft-and-anti-slop` for UI. |
-| **`polyglot-data-architect.md`** | `minimax/MiniMax-M3.1-Flash` | **`Flash`** | Low | Designs structured `Zod`/`TypeBox` contracts, `PostgreSQL` schemas, `Redis` patterns, and `Expand -> Migrate -> Switch -> Contract` migrations governed by `polyglot-db-selector`. |
-| **`cross-platform-ui.md`** | `minimax/MiniMax-M3.1-Flash` | **`Flash`** | Low – Medium | Designs 5-platform UI components, `WCAG 2.2 AA` contrast, `RTL` layouts, and enforces `DESIGN.md` + `ui-craft-and-anti-slop` (`Material 3` & `Apple HIG`). |
-| **`devops-k8s-cloudflare-sre.md`** | `minimax/MiniMax-M3.1-Flash` | **`Flash`** | Low | Produces declarative `Dockerfile`, `Kubernetes/Helm`, `OpenTelemetry`, and Multi-OS `GitHub Actions` blueprints governed by `docker-k8s-cicd-blueprint`. |
-| **`qa-test-assurance.md`** | `minimax/MiniMax-M3.1-Flash` | **`Flash`** | Medium – High | Writes and runs risk-tiered tests. Rule `03` names Vitest, Jest, Playwright, Pytest, Cargo test, Flutter test, and Maestro/Detox as runners to inspect. Emits `artifacts/qa-reports/<task-id>/<run-id>/report.json` (`schema_version: "1.0"`). |
-| **`mcp-seo-geo-agent.md`** | `opencode/glm-5.3-flash-free` | **`Flash Lite`** | Low | Generates standardized protocol & discovery templates (`robots.txt`, `llms.txt`, `XML Sitemaps`, `JSON-LD`, `IndexNow`, `ASO`, and `MCP` schemas) governed by `04-universal-seo-ai-search-policy.md`. |
+| Agent / Built-In | `CLOUD` Mode (Shipped Default / Away) | `HYBRID` Mode (Home `Ollama` + Cloud) | Role & Accuracy Rationale |
+| :--- | :--- | :--- | :--- |
+| **`architect-orchestrator.md`** | `xiaomi-token-plan-ams/mimo-v2.6-pro` | `xiaomi-token-plan-ams/mimo-v2.6-pro` | Central brain (`Pro`): stack negotiation, dispute resolution, and `.orchestrator/plans/<name>.md`. |
+| **`war-room-council.md`** | `xiaomi-token-plan-ams/mimo-v2.6-pro` | `xiaomi-token-plan-ams/mimo-v2.6-pro` | 5-persona adversarial debate (`Pro`) to expose fatal architectural flaws before locking. |
+| **`core-backend-fintech.md`** | `xiaomi-token-plan-ams/mimo-v2.6-pro` | `xiaomi-token-plan-ams/mimo-v2.6-pro` | Distributed concurrency locks, fencing tokens, `BullMQ`, and `BigInt` Double-Entry ledgers (`Pro`). |
+| **`secops-auditor.md`** | `xiaomi-token-plan-ams/mimo-v2.6-pro` | `xiaomi-token-plan-ams/mimo-v2.6-pro` | Multi-file AppSec hunting (`IDOR`, `IPC Escape`, `RLS`, `Clean Code`) with zero false positives (`Pro`). |
+| **`worker-executor.md`** | `xiaomi-token-plan-ams/mimo-v2.6-flash` | `xiaomi-token-plan-ams/mimo-v2.6-flash` | Single-writer production executor (`Cloud Flash`): reliable tool calling + static preflight. |
+| **`qa-test-assurance.md`** | `xiaomi-token-plan-ams/mimo-v2.6-flash` | `xiaomi-token-plan-ams/mimo-v2.6-flash` | Writes risk-tiered tests (`Cloud Flash`); execution/fingerprinting/summaries offloaded to `factory-gate.mjs qa-run`. |
+| **`polyglot-data-architect.md`** | `xiaomi-token-plan-ams/mimo-v2.6-flash` | `xiaomi-token-plan-ams/mimo-v2.6-flash` | Designs `Zod`/`TypeBox` contracts, `PostgreSQL` RLS schemas, `Redis` patterns, and migrations. |
+| **`cross-platform-ui.md`** | `xiaomi-token-plan-ams/mimo-v2.6-flash` | `xiaomi-token-plan-ams/mimo-v2.6-flash` | Designs 5-platform UI components, `WCAG 2.2 AA`, `RTL`, and `ui-craft-and-anti-slop`. |
+| **`devops-k8s-cloudflare-sre.md`** | `xiaomi-token-plan-ams/mimo-v2.6-flash` | `xiaomi-token-plan-ams/mimo-v2.6-flash` | Produces `Dockerfile`, `Kubernetes/Helm`, `OpenTelemetry`, and Multi-OS `GitHub Actions` specs. |
+| **`mcp-seo-geo-agent.md`** | `xiaomi-token-plan-ams/mimo-v2.6-flash` | **`ollama/mimo-v2.6:latest`** *(Local)* | Standardized templates (`robots.txt`, `llms.txt`, sitemaps, JSON-LD, ASO, MCP schemas). |
+| **Built-In `plan`** (`opencode.json`) | `xiaomi-token-plan-ams/mimo-v2.6-pro` | `xiaomi-token-plan-ams/mimo-v2.6-pro` | Read-only architectural exploration (`Tab`). |
+| **Built-In `build`** (`opencode.json`) | `xiaomi-token-plan-ams/mimo-v2.6-flash` | `xiaomi-token-plan-ams/mimo-v2.6-flash` | Escape-hatch direct editor (`Tab`). |
+| **Built-In `@general`** (`opencode.json`) | `xiaomi-token-plan-ams/mimo-v2.6-flash` | **`ollama/mimo-v2.6:latest`** *(Local)* | Read-only background research (`edit`/`shell` denied); explicitly pinned to avoid `Pro` inheritance. |
+| **Built-In `@explore`** (`opencode.json`) | `xiaomi-token-plan-ams/mimo-v2.6-flash` | **`ollama/mimo-v2.6:latest`** *(Local)* | Read-only codebase search (`edit`/`shell` denied); explicitly pinned to avoid `Pro` inheritance. |
+| **`factory-gate.mjs impact`** | Lexical + Import-Graph | **`embeddinggemma-2:latest`** *(Local)* | Zero-cloud-token file & test impact scoping with automatic lexical fallback if Ollama is offline. |
 
-### Built-In OpenCode Agents (`opencode.json`)
+### Recommended Local Ollama Tuning (12 GB VRAM e.g. RTX 4070)
+When running `HYBRID` mode at home, set these environment variables for Ollama so `mimo-v2.6:latest` (`~6.6 GB`) and `embeddinggemma-2:latest` (`~1.3 GB`) stay co-resident in VRAM with fast KV cache and zero disk swapping:
 
-`build`, `plan`, `general`, and `explore` have **no `model` key** in this package. They keep the session model. The lines below are operator guidance only, not configuration:
-
-- **`plan` (primary, Tab):** use a Pro-class model when you switch to it for architectural exploration.
-- **`build` (primary, Tab) and `general` (subagent):** a Flash-class model is enough for ordinary edits; use Pro for hard ad-hoc debugging.
-- **`explore` (subagent):** a Flash Lite model is enough for read-only search. This package still denies its shell and edits (section 3.1).
+```powershell
+$env:OLLAMA_FLASH_ATTENTION="1"
+$env:OLLAMA_KV_CACHE_TYPE="q8_0"
+$env:OLLAMA_MAX_LOADED_MODELS="2"
+$env:OLLAMA_NUM_PARALLEL="1"
+```
 
 ---
 
 ## 7. How to Use: Cheat-Sheet & Daily Commands
 
 ### Starting OpenCode in Your Target Project
-Once `opencode.json`, `AGENTS.md`, and `.opencode/` are in your project root, launch OpenCode:
+Once `opencode.json`, `AGENTS.md`, and `.opencode/` are in your project root, run the auto-switcher before launching OpenCode so it picks `hybrid` automatically at home (when Ollama is running) or `cloud` (`mimo-v2.6-flash`) when you are away:
 
 ```bash
+node .opencode/scripts/factory-mode.mjs auto
 opencode
+```
+
+Manual mode commands (anytime):
+
+```bash
+node .opencode/scripts/factory-mode.mjs status   # Inspect active profile, models, and Ollama reachability
+node .opencode/scripts/factory-mode.mjs cloud    # Force 100% Cloud mode (optional: --flash <provider/model>)
+node .opencode/scripts/factory-mode.mjs hybrid   # Force Home Hybrid mode (optional: --local ollama/<tag>)
 ```
 `default_agent` is `architect-orchestrator`, so a new session that has not selected an agent starts there. It does not replace the agent already stored on an existing session. The ten orchestrator slash commands switch the current session to `architect-orchestrator` and its pinned model. `/war-room` does not: it launches `war-room-council` in a child session and leaves the parent agent in place.
 
