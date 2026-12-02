@@ -39,6 +39,7 @@ Simply copy **`opencode.json`**, **`AGENTS.md`**, and the **`.opencode/`** folde
     │   ├── polyglot-db-selector/SKILL.md
     │   ├── clean-hexagonal-enforcer/SKILL.md
     │   ├── docker-k8s-cicd-blueprint/SKILL.md
+    │   ├── ui-sdk-primitives-and-agent/SKILL.md   # Optional opt-in: UI SDK (@ui-sdk/*) behaviors, agent bridge security, testing
     │   ├── ui-craft-and-anti-slop/
     │   │   ├── SKILL.md
     │   │   └── references/

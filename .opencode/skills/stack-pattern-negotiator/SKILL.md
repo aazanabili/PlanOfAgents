@@ -16,6 +16,7 @@ When negotiating the tech stack with the user, evaluate workload, latency, memor
 
 ### A. Web Frontend & Full-Stack Web
 - **Primary Standard (Best Ecosystem & Type Safety):** **TypeScript (`strict: true`, zero `any`)** + **Next.js (App Router)** / **React**, **SvelteKit**, or **Astro** (content-heavy/SEO-first).
+- **Headless UI Behaviors & Agentic WebMCP (Recommended Opt-In, Beta-Aware):** **UI SDK (`@ui-sdk/core` + framework adapter, Vercel Labs)** offers 50+ headless interaction behaviors (accessible popups, selection, typeahead, virtualization) and a runtime agent bridge (`createAgent` / `registerTools`) for WebMCP. Offer it alongside stable options (Radix UI, Base UI, Headless UI, shadcn) for new Web/Tauri/Electron UI or for new complex components in brownfield repos. It is `0.1.x` beta: pin exact versions, apply the 7-Day Cooldown, and record the choice in `STACK_AND_PATTERNS_MATRIX.md`. If chosen, load the `ui-sdk-primitives-and-agent` skill. Not applicable to non-DOM targets (Compose, SwiftUI, Flutter).
 - **High-Compute Browser Modules (Fastest & Memory-Safe):** **Rust compiled to WebAssembly (`Wasm`)** + `WebGPU` / Web Workers for client-side cryptography, media processing, CAD/canvas engines, or heavy financial calculations.
 
 ### B. Backend APIs, Microservices & FinTech Engines

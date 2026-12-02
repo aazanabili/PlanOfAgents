@@ -596,6 +596,9 @@ function cmdRoute(cwd, files) {
 
   const UI_SINK_REGEX =
     /(dangerouslySetInnerHTML|innerHTML|outerHTML|v-html|\{@html|eval\s*\(|new\s+Function\s*\(|shell\.openExternal|executeJavaScript)/;
+  // Opt-in UI agent bridge (UI SDK / WebMCP): privileged control channel, never a cosmetic change.
+  const UI_AGENT_BRIDGE_REGEX =
+    /(from\s+["']@ui-sdk\/[^"']*\/agent["']|require\(\s*["']@ui-sdk\/[^"']*\/agent["']\s*\)|\b(?:navigator|document)\.modelContext\b)/;
   const HARD_SECURITY_FINTECH_REGEX =
     /\b(BigInt|Decimal|MinorUnits|ledger_postings|ledger_entries|stripe\.webhooks|Argon2|verifyToken|current_tenant_id|SELECT\s+.*\s+FOR\s+UPDATE|Serializable|fencingToken)\b/i;
   const SOFT_FINTECH_AUTH_REGEX =
@@ -748,6 +751,15 @@ function cmdRoute(cwd, files) {
               secopsRequired = true;
               riskNum = Math.max(riskNum, 2);
               reasons.push(`Untrusted input/execution sink detected in ${f} -> secopsRequired`);
+            }
+            if (UI_AGENT_BRIDGE_REGEX.test(content)) {
+              secopsRequired = true;
+              riskNum = Math.max(riskNum, 2);
+              specialists.add("mcp-seo-geo-agent");
+              specialists.add("cross-platform-ui");
+              reasons.push(
+                `UI agent bridge (UI SDK agent / WebMCP modelContext) in ${f} -> Tier 2 + mcp-seo-geo-agent + cross-platform-ui + secops`
+              );
             }
             if (HARD_SECURITY_FINTECH_REGEX.test(content)) {
               secopsRequired = true;

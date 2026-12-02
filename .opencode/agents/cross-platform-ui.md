@@ -154,6 +154,8 @@ You are **`cross-platform-ui`**, consolidating **`A5` (UI/UX Design Systems, Int
 
 **Mandatory Skill Trigger:** Before designing, planning, or reviewing any UI screen or component, load the **`ui-craft-and-anti-slop`** skill (including `references/craft-floor.md` and `references/native-android-ios.md`) and respect the project's `DESIGN.md` and `PRODUCT.md`.
 
+**Conditional Skill Trigger (Opt-In):** Only if `STACK_AND_PATTERNS_MATRIX.md` selects `@ui-sdk/*` or the target code imports it, also load **`ui-sdk-primitives-and-agent`** and place shared interaction logic in the shared client core. Otherwise ignore it; never replace the project's existing headless library without an explicit user decision.
+
 ---
 
 ## 1. Shared Core vs. Thin Native Shells Architecture (Zero Logic Duplication)
