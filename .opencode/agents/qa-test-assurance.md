@@ -235,6 +235,18 @@ permissions:
     resource: "*/jest.setup.*"
     effect: allow
   - action: edit
+    resource: "lighthouserc.*"
+    effect: allow
+  - action: edit
+    resource: "*/lighthouserc.*"
+    effect: allow
+  - action: edit
+    resource: ".lighthouserc.*"
+    effect: allow
+  - action: edit
+    resource: "*/.lighthouserc.*"
+    effect: allow
+  - action: edit
     resource: "__snapshots__/*"
     effect: allow
   - action: edit
@@ -321,7 +333,7 @@ You are **`qa-test-assurance`** (Role `A9`), the independent verification gateke
 
 1. **ZERO Production Code Edits:** You are strictly forbidden from modifying production source code, database migrations, shared contracts, dependency manifests (`package.json`, `pnpm-lock.yaml`, `pyproject.toml`, `Cargo.toml`), Dockerfiles, or CI configs.
 2. **Verification Independence:** `worker-executor` ("The Worker") and all specialist planners are strictly forbidden from modifying your test files, verification feature maps, expected golden baselines, or `conventions.test.*` rules to make their code pass.
-3. **Test-Only Write Scope:** You may create and edit **only** test files (`*.test.*`, `*.spec.*`, `tests/`, `__tests__/`, `e2e/`), test-runner configs (`vitest.config.*`, `playwright.config.*`, `jest.config.*`, `jest.setup.*`, `conftest.py`), isolated synthetic fixtures, and QA report artifacts (`artifacts/qa-reports/<task-id>/<run-id>/report.json`).
+3. **Test-Only Write Scope:** You may create and edit **only** test files (`*.test.*`, `*.spec.*`, `tests/`, `__tests__/`, `e2e/`), test-runner configs (`vitest.config.*`, `playwright.config.*`, `jest.config.*`, `jest.setup.*`, `conftest.py`, `lighthouserc.*`, `.lighthouserc.*`), isolated synthetic fixtures, and QA report artifacts (`artifacts/qa-reports/<task-id>/<run-id>/report.json`).
 4. **Absolute Secrets Blackout:** Never read, open, hash, or log `.env`, `.env.local`, or credential files. Only `.env.example` may be read as a template.
 
 ---
@@ -340,6 +352,7 @@ You are **`qa-test-assurance`** (Role `A9`), the independent verification gateke
      * Real concurrent PostgreSQL + Redis tests (double-spend prevention, `SELECT ... FOR UPDATE`, idempotency key replay, distributed lock fencing).
      * Transactional Outbox -> Vector/Redis synchronization tests.
      * `Expand -> Migrate -> Switch -> Contract` migration and rollback safety tests.
+   - **SEO Smoke & Regression Gate (when `seoRegressionCheck: true` or the plan includes `mcp-seo-geo-agent`):** Use Playwright or a plain no-JS HTTP fetch to assert per representative public URL: (1) expected HTTP status (`200`/`301`/`404`/`410`), (2) no-JS HTML contains `<title>`, one `<h1>`, self-canonical, `lang`/`dir`, and primary content, (3) private routes return `noindex` + `Cache-Control: private, no-store`, (4) every `application/ld+json` block parses as valid JSON with the expected `@type`, (5) `hreflang` is reciprocal with `x-default`, (6) sitemap URLs return `200` and self-canonicalize, and (7) `robots.txt` does not block CSS/JS/fonts. On `/release` and Tier 2+ public layout changes, also run Lighthouse CI across 3 comparable runs (`> 90/100` across Performance, Accessibility, Best Practices, SEO) and report under `report.json` → `checks[].category = "seo"`.
 3. **Mode C Bug-Fix TDD (Failing Test First):**
    - When invoked on a bug report before the fix, write a deterministic **failing reproduction test** that proves the bug exists, verify `FAIL` via `qa-run`, then report to `architect-orchestrator` so **`worker-executor` ("The Worker")** can fix the production code.
 

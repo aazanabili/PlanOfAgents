@@ -98,6 +98,8 @@ const QA_TEST_PATTERNS = [
   "playwright.config.*", "*/playwright.config.*",
   "jest.config.*", "*/jest.config.*",
   "jest.setup.*", "*/jest.setup.*",
+  "lighthouserc.*", "*/lighthouserc.*",
+  ".lighthouserc.*", "*/.lighthouserc.*",
   "__snapshots__/*", "*/__snapshots__/*", "*.snap",
   "fixtures/*", "*/fixtures/*",
 ];
@@ -592,6 +594,7 @@ function cmdRoute(cwd, files) {
   let riskNum = 0; // 0..4
   let secopsRequired = false;
   let warRoomRequired = false;
+  let seoRegressionCheck = false;
   const reasons = [];
 
   const UI_SINK_REGEX =
@@ -599,6 +602,14 @@ function cmdRoute(cwd, files) {
   // Opt-in UI agent bridge (UI SDK / WebMCP): privileged control channel, never a cosmetic change.
   const UI_AGENT_BRIDGE_REGEX =
     /(from\s+["']@ui-sdk\/[^"']*\/agent["']|require\(\s*["']@ui-sdk\/[^"']*\/agent["']\s*\)|\b(?:navigator|document)\.modelContext\b)/;
+  // SEO-critical metadata emitted from code (framework-agnostic).
+  const SEO_METADATA_REGEX =
+    /(generateMetadata|export\s+const\s+metadata\b|<Head\b|useHead\s*\(|useSeoMeta\s*\(|rel=["']canonical|hreflang|noindex|application\/ld\+json)/;
+  // Files that control routing, redirects, headers, or the root document for every page.
+  const SEO_ROUTING_PATH_REGEX =
+    /(^|\/)((middleware|proxy)\.[cm]?[jt]s|(next|nuxt|astro|svelte|remix)\.config\.[cm]?[jt]s|vercel\.json|netlify\.toml|_redirects|_headers|app\/(\[[^/]+\]\/)?layout\.[jt]sx?|i18n\/(routing|request)\.[jt]s)$/;
+  // Public render surfaces: no specialist, only an SEO smoke flag for QA.
+  const PUBLIC_RENDER_PATH_REGEX = /(^|\/)(pages|app|routes|views|layouts)(\/|$)/;
   const HARD_SECURITY_FINTECH_REGEX =
     /\b(BigInt|Decimal|MinorUnits|ledger_postings|ledger_entries|stripe\.webhooks|Argon2|verifyToken|current_tenant_id|SELECT\s+.*\s+FOR\s+UPDATE|Serializable|fencingToken)\b/i;
   const SOFT_FINTECH_AUTH_REGEX =
@@ -716,14 +727,29 @@ function cmdRoute(cwd, files) {
       reasons.push(`Design system/theme path (${f}) -> cross-platform-ui`);
     }
 
-    // MCP / SEO / GEO / ASO triggers
+    // MCP / WebMCP = agent-facing auth surface (OAuth 2.1 + tool execution) -> Tier 3 + SecOps
+    if (/(^|\/)(mcp|webmcp)(\/|\.|$)/.test(lower)) {
+      riskNum = Math.max(riskNum, 3);
+      specialists.add("mcp-seo-geo-agent");
+      secopsRequired = true;
+      reasons.push(`MCP/WebMCP surface (${f}) -> Tier 3 + mcp-seo-geo-agent + secops`);
+    }
+
+    // SEO / GEO / ASO artifacts and routing controls -> Tier 2 + specialist; public render paths -> QA smoke flag only
     if (
-      /(^|\/)(mcp|webmcp|seo|geo|aso|fastlane)(\/|\.|$)/.test(lower) ||
-      /(robots\.txt|sitemap.*\.xml|llms\.txt|manifest\.json)$/.test(lower)
+      /(^|\/)(seo|geo|aso|fastlane)(\/|\.|$)/.test(lower) ||
+      /(robots\.txt|sitemap.*\.xml|llms(-full)?\.txt|manifest\.json|assetlinks\.json|apple-app-site-association)$/.test(
+        lower
+      ) ||
+      SEO_ROUTING_PATH_REGEX.test(lower)
     ) {
       riskNum = Math.max(riskNum, 2);
       specialists.add("mcp-seo-geo-agent");
-      reasons.push(`MCP/SEO/ASO path (${f}) -> mcp-seo-geo-agent`);
+      seoRegressionCheck = true;
+      reasons.push(`SEO/ASO/routing-control path (${f}) -> mcp-seo-geo-agent + seoRegressionCheck`);
+    } else if (PUBLIC_RENDER_PATH_REGEX.test(lower) && !isDoc) {
+      seoRegressionCheck = true;
+      reasons.push(`Public render path (${f}) -> seoRegressionCheck (no specialist)`);
     }
 
     // DevOps / K8s / Docker / CI-CD / Cloudflare triggers
@@ -760,6 +786,12 @@ function cmdRoute(cwd, files) {
               reasons.push(
                 `UI agent bridge (UI SDK agent / WebMCP modelContext) in ${f} -> Tier 2 + mcp-seo-geo-agent + cross-platform-ui + secops`
               );
+            }
+            if (SEO_METADATA_REGEX.test(content)) {
+              riskNum = Math.max(riskNum, 2);
+              specialists.add("mcp-seo-geo-agent");
+              seoRegressionCheck = true;
+              reasons.push(`SEO metadata/canonical/hreflang/JSON-LD emitted in ${f} -> mcp-seo-geo-agent`);
             }
             if (HARD_SECURITY_FINTECH_REGEX.test(content)) {
               secopsRequired = true;
@@ -806,6 +838,7 @@ function cmdRoute(cwd, files) {
       directPlanAllowed,
       secopsRequired,
       warRoomRequired,
+      seoRegressionCheck,
       parallelQaSecopsAllowed: riskNum <= 2,
       singleSessionWorkerAllowed: riskNum <= 2,
       note: "Mechanical path/content floor only; orchestrator MUST elevate tier/specialists if business semantics touch money, auth, tenancy, or concurrency under neutral filenames.",

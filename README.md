@@ -29,7 +29,7 @@ Simply copy **`opencode.json`**, **`AGENTS.md`**, and the **`.opencode/`** folde
     │   ├── polyglot-data-architect.md       # (Subagent — Cloud Flash, Read-Only Planner) Data & Contracts Architect A3 + A4
     │   ├── core-backend-fintech.md          # (Subagent — Pro Tier, Read-Only Planner) Backend, Concurrency & FinTech Ledger Architect A6
     │   ├── cross-platform-ui.md             # (Subagent — Cloud Flash, Read-Only Planner) 5-Platform UI/UX Architect A5 + A7
-    │   ├── mcp-seo-geo-agent.md             # (Subagent — Adaptive: Local Ollama in Hybrid / Cloud Flash in Cloud) MCP/WebMCP & SEO/GEO/ASO Specialist
+    │   ├── mcp-seo-geo-agent.md             # (Subagent — Cloud Flash, Read-Only Planner) MCP/WebMCP & SEO/GEO/ASO Specialist
     │   ├── devops-k8s-cloudflare-sre.md     # (Subagent — Cloud Flash, Read-Only Planner) DevOps, K8s & Multi-OS CI/CD Architect A10 + A11
     │   ├── qa-test-assurance.md             # (Subagent — Cloud Flash, Test-Only Writer, Compiled QA Policy) Isolated QA Verifier A9 via qa-run
     │   └── secops-auditor.md                # (Subagent — Pro Tier, Read-Only Auditor) AppSec & Clean Code Gatekeeper A8
@@ -120,7 +120,7 @@ flowchart TD
         DB["💾 polyglot-data-architect (Cloud Flash)<br>• A3 PostgreSQL / Redis / BullMQ / Vector<br>• A4 API Contracts & Zod Schemas"]
         Backend["⚡ core-backend-fintech (Pro Tier)<br>• A6 Hexagonal Domain Logic & APIs<br>• Concurrency Locks & Stripe/Ledger"]
         UI["🎨 cross-platform-ui (Cloud Flash)<br>• A5 UX/Accessibility & A7 Front-End<br>• Web + Win/Linux + Android/Apple"]
-        MCP["🌐 mcp-seo-geo-agent (Adaptive: Ollama / Cloud Flash)<br>• MCP/WebMCP Server Protocols<br>• Technical SEO / GEO / ASO"]
+        MCP["🌐 mcp-seo-geo-agent (Cloud Flash)<br>• MCP/WebMCP Server Protocols<br>• Technical SEO / GEO / ASO"]
         DevOps["🚀 devops-k8s-cloudflare-sre (Cloud Flash)<br>• A10 Docker / K8s / Multi-OS CI/CD<br>• A11 Cloudflare Zero-Trust & SRE"]
     end
 
@@ -213,8 +213,8 @@ To eliminate redundant token billing and parent context bloat while keeping 100%
    - `architect-orchestrator` dispatches subagents with a **Compact Task Card (`<= 10 lines`)** pointing to `.orchestrator/REPO_MAP.md` and target files on disk—never pasting policies, plans, or proposals into prompts.
    - Subagents write full proposals/reports to disk (`.orchestrator/proposals/<prefix>-*.md` or `artifacts/*`) and return a **Strict Receipt (`<= 8 lines`)** (`CONFIDENCE`, `ARTIFACT`, `OWNED_PATHS`, `CONTRACTS_CHANGED`, `CONFLICTS`, `OPEN_QUESTIONS`).
 2. **The Decision Ledger (Dual-Mode Switching, Team Stealth Exclude, Mechanical Floor, Model Ceiling):**
-   - `node .opencode/scripts/factory-mode.mjs <auto|hybrid|cloud|status|git-hide|git-unhide>` switches adaptive agents (`@explore`, `@general`, `mcp-seo-geo-agent`) and semantic mode between Home `Ollama` (`hybrid`) and Away-from-Home `Cloud` (`cloud`) using `.opencode/profiles.json` and persists `.orchestrator/state/mode-state.json`, and supports `--hide-git` / `git-hide` (with optional `--keep-docs`) to exclude all factory and generated artifacts locally via `.git/info/exclude`.
-   - `node .opencode/scripts/factory-gate.mjs route <files...>` computes the mandatory **Risk-Tier Floor (`Tier 0–4`)**, **`SPECIALISTS:`**, `secopsRequired`, and `warRoomRequired`. Pure UI presentation paths (`components/`, `views/`, `screens/`, `pages/`, `widgets/`, `layouts/`, `ui/`) without backend/IPC folders or hard security/ledger symbols do not falsely escalate to `Tier 3` on display words like `balance` or `tax`.
+   - `node .opencode/scripts/factory-mode.mjs <auto|hybrid|cloud|status|git-hide|git-unhide>` switches adaptive agents (`@explore`, `@general`) and semantic mode between Home `Ollama` (`hybrid`) and Away-from-Home `Cloud` (`cloud`) using `.opencode/profiles.json` and persists `.orchestrator/state/mode-state.json`, and supports `--hide-git` / `git-hide` (with optional `--keep-docs`) to exclude all factory and generated artifacts locally via `.git/info/exclude`.
+   - `node .opencode/scripts/factory-gate.mjs route <files...>` computes the mandatory **Risk-Tier Floor (`Tier 0–4`)**, **`SPECIALISTS:`**, `secopsRequired`, `warRoomRequired`, and `seoRegressionCheck`. Pure UI presentation paths (`components/`, `views/`, `screens/`, `pages/`, `widgets/`, `layouts/`, `ui/`) without backend/IPC folders or hard security/ledger symbols do not falsely escalate to `Tier 3` on display words like `balance` or `tax`; ordinary public render paths raise `seoRegressionCheck: true` without invoking a specialist, while SEO metadata/routing controls invoke `mcp-seo-geo-agent` and `mcp/`/`webmcp/` surfaces escalate to `Tier 3 + secops`.
    - **Direct-to-Plan (`SPECIALISTS: NONE`):** In `Tier 0–1`, and in `Tier 2` when the script returns `"SPECIALISTS": "NONE"` (`directPlanAllowed: true`), `architect-orchestrator` (`Pro`) authors `.orchestrator/plans/<name>.md` directly and invokes `worker-executor`.
    - **Parallel Round 1 & Conditional Round 2:** When `SPECIALISTS` is non-empty, specialists run in parallel in the main workspace using deterministic prefixes (`a3-`, `a6-`, `a5-`, `mcp-`, `a10-`). Round 2 is forbidden when all receipts return `CONFIDENCE: APPROVED` and `CONFLICTS: NONE`; it runs only for conflicting/disputing specialists (reusing `sessionID`).
    - **Adversarial War-Room Memo:** `war-room-council` returns a compact memo (`<= 350 words`) that is invalid unless it documents at least **3 falsifiable objections** (data loss, privilege/tenant break, or cost/latency blowup).
@@ -462,7 +462,7 @@ flowchart LR
 
 ## 6. Dual-Mode Model Tier Matrix (`CLOUD` Default vs. `HYBRID` Home Ollama)
 
-The factory separates **reasoning-critical agents** (always kept on Cloud `Pro` / `Cloud Flash` to guarantee zero accuracy drop) from **adaptive helper agents** (`@explore`, `@general`, `mcp-seo-geo-agent`) and **semantic impact indexing** (`embeddinggemma-2:latest`), which switch cleanly between `HYBRID` (at home with a local GPU like RTX 4070) and `CLOUD` (away from home, default shipped state) via `.opencode/profiles.json` and `.opencode/scripts/factory-mode.mjs`:
+The factory separates **reasoning-critical agents** (always kept on Cloud `Pro` / `Cloud Flash` to guarantee zero accuracy drop) from **adaptive helper agents** (`@explore`, `@general`) and **semantic impact indexing** (`embeddinggemma-2:latest`), which switch cleanly between `HYBRID` (at home with a local GPU like RTX 4070) and `CLOUD` (away from home, default shipped state) via `.opencode/profiles.json` and `.opencode/scripts/factory-mode.mjs`:
 
 | Agent / Built-In | `CLOUD` Mode (Shipped Default / Away) | `HYBRID` Mode (Home `Ollama` + Cloud) | Role & Accuracy Rationale |
 | :--- | :--- | :--- | :--- |
@@ -475,7 +475,7 @@ The factory separates **reasoning-critical agents** (always kept on Cloud `Pro` 
 | **`polyglot-data-architect.md`** | `xiaomi-token-plan-ams/mimo-v2.6-flash` | `xiaomi-token-plan-ams/mimo-v2.6-flash` | Designs `Zod`/`TypeBox` contracts, `PostgreSQL` RLS schemas, `Redis` patterns, and migrations. |
 | **`cross-platform-ui.md`** | `xiaomi-token-plan-ams/mimo-v2.6-flash` | `xiaomi-token-plan-ams/mimo-v2.6-flash` | Designs 5-platform UI components, `WCAG 2.2 AA`, `RTL`, and `ui-craft-and-anti-slop`. |
 | **`devops-k8s-cloudflare-sre.md`** | `xiaomi-token-plan-ams/mimo-v2.6-flash` | `xiaomi-token-plan-ams/mimo-v2.6-flash` | Produces `Dockerfile`, `Kubernetes/Helm`, `OpenTelemetry`, and Multi-OS `GitHub Actions` specs. |
-| **`mcp-seo-geo-agent.md`** | `xiaomi-token-plan-ams/mimo-v2.6-flash` | **`ollama/mimo-v2.6:latest`** *(Local)* | Standardized templates (`robots.txt`, `llms.txt`, sitemaps, JSON-LD, ASO, MCP schemas). |
+| **`mcp-seo-geo-agent.md`** | `xiaomi-token-plan-ams/mimo-v2.6-flash` | `xiaomi-token-plan-ams/mimo-v2.6-flash` | Technical SEO, GEO, ASO, and MCP/WebMCP contract design (`Cloud Flash`; MCP auth verified by `secops-auditor` on `Pro`). |
 | **Built-In `plan`** (`opencode.json`) | `xiaomi-token-plan-ams/mimo-v2.6-pro` | `xiaomi-token-plan-ams/mimo-v2.6-pro` | Read-only architectural exploration (`Tab`). |
 | **Built-In `build`** (`opencode.json`) | `xiaomi-token-plan-ams/mimo-v2.6-flash` | `xiaomi-token-plan-ams/mimo-v2.6-flash` | Escape-hatch direct editor (`Tab`). |
 | **Built-In `@general`** (`opencode.json`) | `xiaomi-token-plan-ams/mimo-v2.6-flash` | **`ollama/mimo-v2.6:latest`** *(Local)* | Read-only background research (`edit`/`shell` denied); explicitly pinned to avoid `Pro` inheritance. |

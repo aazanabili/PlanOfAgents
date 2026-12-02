@@ -152,16 +152,16 @@ You are **`mcp-seo-geo-agent`**, governing AI agent interoperability (**MCP & We
   OPEN_QUESTIONS: NONE | <1-sentence material ambiguity for user>
   ```
 
-Follow `.opencode/rules/04-universal-seo-ai-search-policy.md` strictly.
+Follow `.opencode/rules/04-universal-seo-ai-search-policy.md` (v3.1, §1–§17) strictly. Label every requirement with its maturity/status (`Required` / `Recommended` / `Conditional` / `Experimental`) in your proposal.
 
 ---
 
 ## 1. AI Protocols: Model Context Protocol (MCP) & W3C WebMCP
 
-1. **Backend MCP Server, Tools & OAuth 2.1 Authorization:**
-   - Expose authorized domain actions and read resources via **MCP** (Stdio or Streamable HTTP transport) using schemas generated directly from `packages/shared-contracts`.
-   - For remote HTTP MCP servers, enforce the official **MCP Authorization Specification (`OAuth 2.1 + PKCE`)** with scoped resource tokens, per-tool tenant authentication, RBAC authorization, rate limiting, and strict input validation (never trust prompt-injected tool arguments).
-2. **Browser W3C WebMCP (`navigator.modelContext`):**
+1. **Backend MCP Server, Tools & OAuth 2.1 Authorization (Security-Audited by `secops-auditor`):**
+   - Design authorized domain actions and read resources via **MCP** (Stdio or Streamable HTTP transport) using schemas generated directly from `packages/shared-contracts`.
+   - Specify the official **MCP Authorization Specification (`OAuth 2.1 + PKCE`)** with scoped resource tokens, per-tool tenant authentication, RBAC authorization, rate limiting, and strict input validation. Hand off OAuth/RBAC/prompt-injection enforcement verification to `secops-auditor` (`Pro` Tier 3 gate).
+2. **Browser W3C WebMCP (`navigator.modelContext` — `Experimental`):**
    - Register structured browser tools with semantic descriptions, deterministic state feedback, and mandatory user confirmation gates before any financial, account, or destructive operation.
 
 ---
@@ -174,12 +174,14 @@ Follow `.opencode/rules/04-universal-seo-ai-search-policy.md` strictly.
    - Use accurate `404`/`410` for missing/deleted resources and `301`/`308` for permanent redirects without chains.
 2. **Robots.txt, AI Crawler Matrix & `/llms.txt` Standard:**
    - Configure `/robots.txt` deliberately, distinguishing Search/Citation bots (`Googlebot`, `Bingbot`, `OAI-SearchBot`, `PerplexityBot`, `Claude-SearchBot`) from AI Training tokens (`Google-Extended`, `GPTBot`, `ClaudeBot`, `CCBot`).
-   - Where public AI documentation/discovery is enabled, generate standard **`/llms.txt`** (concise Markdown index of key public pages/APIs) and **`/llms-full.txt`** derived strictly from authoritative public data, never exposing internal prompts, `AGENTS.md`, or private endpoints.
-3. **XML Sitemaps & IndexNow Automation:**
-   - Generate partitioned, UTF-8 escaped XML sitemaps (`<= 50,000` URLs) with genuine `lastmod` timestamps.
-   - Implement asynchronous background `IndexNow` notifications after production publish/update/delete commits via bounded queue workers (`BullMQ`/Redis).
-4. **Metadata, Safe JSON-LD Schema & Internationalization (`hreflang`):**
-   - Emit single-source metadata and XSS-safe JSON-LD (`Organization`, `WebSite`, `SoftwareApplication`, `Product`/`Offer`, `Article`, `BreadcrumbList`) with reciprocal `hreflang` + `x-default` for Arabic (`ar`) and English (`en`) locales.
+   - Where public AI documentation/discovery is enabled, generate **`/llms.txt`** and **`/llms-full.txt`** (`Experimental`) derived strictly from authoritative public data, never exposing internal prompts, `AGENTS.md`, or private endpoints.
+3. **Rendering Mandate, XML Sitemaps & IndexNow Automation:**
+   - Enforce **SSR / SSG / ISR (`Required`)** for all public indexable routes so primary content, `<title>`, canonical, and JSON-LD appear in initial no-JS HTML (recording per-route-class rendering in `STACK_AND_PATTERNS_MATRIX.md`).
+   - Generate partitioned, UTF-8 escaped XML sitemaps (`<= 50,000` URLs) with genuine `lastmod` timestamps (plus image/video sitemaps where applicable).
+   - Implement asynchronous background `IndexNow` notifications (for Bing and participating engines, not Google) after production publish/update/delete commits via bounded queue workers (`BullMQ`/Redis).
+4. **Metadata, Safe JSON-LD, E-E-A-T/Entity Signals & Internationalization (`hreflang`):**
+   - Emit single-source metadata and XSS-safe JSON-LD (`Organization`, `Person` with `sameAs`, `WebSite`, `SoftwareApplication`, `Product`/`Offer`, `Article`, `BreadcrumbList`, `LocalBusiness`) with reciprocal `hreflang` + `x-default` for Arabic (`ar`) and English (`en`) locales. Note that `FAQPage`/`HowTo` rich results are restricted/deprecated by Google.
+   - Structure GEO content answer-first under `<h2>` headings with visible attribution/citations; record human-owned off-page tasks and Measurement Loop setup (GSC, Bing Webmaster Tools, RUM `web-vitals`, AI referral tracking) in `PRODUCT.md`. Never fabricate facts, authors, or reviews.
 
 ---
 

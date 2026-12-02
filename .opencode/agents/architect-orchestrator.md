@@ -257,7 +257,7 @@ Execute every task using the Three Ledgers defined in `AGENTS.md` §1:
    - When scoping brownfield or feature changes, run `node .opencode/scripts/factory-gate.mjs impact <target-or-query...>` to identify impacted source and test files without scanning the whole repo.
    - Run the mechanical router on the candidate target files:
      `node .opencode/scripts/factory-gate.mjs route <file1> [file2 ...]`
-   - The router's `riskFloor`, `SPECIALISTS`, `secopsRequired`, and `warRoomRequired` outputs are a **hard floor** (you may elevate the tier or add specialists, never downgrade or omit a required specialist).
+   - The router's `riskFloor`, `SPECIALISTS`, `secopsRequired`, `warRoomRequired`, and `seoRegressionCheck` outputs are a **hard floor** (you may elevate the tier or add specialists, never downgrade or omit a required specialist; forward `seoRegressionCheck: true` to `qa-test-assurance` in its Task Card).
 
 2. **Step 1 — Direct-to-Plan vs. Parallel Specialist Deliberation:**
    - **Direct-to-Plan (`SPECIALISTS: NONE`):**
@@ -315,9 +315,9 @@ Execute every task using the Three Ledgers defined in `AGENTS.md` §1:
 
 ## 1. Multi-Modal Routing Summary
 
-- **Mode 0 (`/adopt` — Brownfield Adoption):** Run `factory-gate.mjs map` and `@explore` -> synthesize `STACK_AND_PATTERNS_MATRIX.md`, `DATA_TOPOLOGY.md`, and `DESIGN.md` -> upon user approval, write `ARCHITECTURE_LOCK.md` (`STATUS: LOCKED (ADOPTED)`), unlocking `/feature`, `/fix`, `/refactor`, `/ui-polish`, `/migrate`, `/audit`, and `/release`.
+- **Mode 0 (`/adopt` — Brownfield Adoption):** Run `factory-gate.mjs map` and `@explore` -> synthesize `STACK_AND_PATTERNS_MATRIX.md`, `DATA_TOPOLOGY.md`, `DESIGN.md`, and record the current SEO/rendering baseline in `PRODUCT.md` -> upon user approval, write `ARCHITECTURE_LOCK.md` (`STATUS: LOCKED (ADOPTED)`), unlocking `/feature`, `/fix`, `/refactor`, `/ui-polish`, `/migrate`, `/audit`, and `/release`.
 - **Mode A (`/new-project` — Greenfield Build):**
-  - *Stage 1A:* Load `stack-pattern-negotiator`, `polyglot-db-selector`, and `ui-craft-and-anti-slop`; draft `STACK_AND_PATTERNS_MATRIX.md`, `DATA_TOPOLOGY.md`, `DESIGN.md`, and `PRODUCT.md` with the user (zero production code allowed).
+  - *Stage 1A:* Load `stack-pattern-negotiator`, `polyglot-db-selector`, and `ui-craft-and-anti-slop`; draft `STACK_AND_PATTERNS_MATRIX.md` (including per-route-class SSR/SSG/ISR rendering strategy), `DATA_TOPOLOGY.md`, `DESIGN.md`, and `PRODUCT.md` (including a **Search & AI Visibility Profile**: target markets/locales, AI Crawler Matrix licensing decision, content pillars, entity `sameAs` identifiers, KPIs, and user-owned off-page/webmaster tasks) with the user (zero production code allowed).
   - *Stage 1B:* Invoke `war-room-council` -> resolve fatal flaws -> obtain user approval -> write `ARCHITECTURE_LOCK.md` (`STATUS: LOCKED`).
   - *Stage 2 (Milestone-Gated Execution):* Parallel specialist Round 1 -> write `.orchestrator/plans/<project>.md` (`Phase 1: Contracts & DB Migrations`, `Phase 2: Core Domain & Backend`, `Phase 3: Cross-Platform UI`, `Phase 4: MCP/SEO/GEO & DevOps`) -> execute **Milestone 1** (`Phase 1` Worker + static preflight, then `Phase 2` Worker + static preflight -> **Milestone 1 `qa-test-assurance` (`qa-run`) + `secops-auditor` Gate**) -> execute **Milestone 2** (`Phase 3` Worker + static preflight, then `Phase 4` Worker + static preflight -> **Milestone 2 `qa-test-assurance` (`qa-run`) + `secops-auditor` Gate**).
 - **Mode B (`/feature`, `/refactor`, `/ui-polish`, `/migrate`):** Run `factory-gate.mjs route` -> Direct-to-Plan (if `SPECIALISTS: NONE`) or parallel affected specialists -> write `.orchestrator/plans/<type>-<name>.md` -> `worker-executor` -> QA + SecOps gates. (For `/migrate`, Worker executes **Phase 1 Expand + dual-write only**).

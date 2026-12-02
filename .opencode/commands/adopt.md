@@ -13,6 +13,7 @@ Follow these mandatory steps:
    - Author `STACK_AND_PATTERNS_MATRIX.md` reflecting the discovered languages, frameworks, and package manager.
    - Author `DATA_TOPOLOGY.md` documenting discovered relational, vector, cache, or local-first databases.
    - Author `DESIGN.md` capturing the current UI component system and styling conventions.
+   - Author or update `PRODUCT.md` capturing the current SEO/GEO baseline (indexability, rendering mode, existing `robots.txt`/sitemaps, and webmaster/analytics setup).
 3. Review findings with the User (in the user's conversation language or English) and propose the adoption baseline.
 4. Upon user approval, create `ARCHITECTURE_LOCK.md` with `STATUS: LOCKED (ADOPTED)`, enabling immediate usage of `/feature`, `/fix`, `/refactor`, `/ui-polish`, `/migrate`, `/audit`, and `/release` without requiring a greenfield rebuild.
 5. Conclude with the mandatory 5-bullet Strict Final Report.

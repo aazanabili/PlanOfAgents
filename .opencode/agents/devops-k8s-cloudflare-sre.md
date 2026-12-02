@@ -192,6 +192,10 @@ Architect `.github/workflows/` pipelines with 4 mandatory automated gates:
   - Ensure the BullMQ Redis instance enforces `maxmemory-policy noeviction` (with AOF/RDB persistence enabled), separate from any `allkeys-lru` cache Redis instance.
   - Configure Kubernetes worker pod `terminationGracePeriodSeconds` (`>= 30–60s`) to exceed BullMQ's `lockDuration` so `await worker.close()` drains in-flight jobs cleanly without creating stalled jobs during rollouts.
   - Monitor BullMQ queue depth, job latency, `stalled` count, and Dead-Letter Queue (`DLQ`) growth.
+- **Edge Crawl Consistency & Staging Protection (Rule 04 §13–§14):**
+  - Verify that CDN/WAF bot controls (e.g., Cloudflare managed AI-crawler blocking, Bot Fight Mode) match the project's approved AI Crawler Matrix so edge rules never silently contradict `robots.txt`.
+  - Enforce `X-Robots-Tag: noindex` and authentication on all preview/staging origins, explicit cache policies for `/robots.txt` and XML sitemaps, and `X-Robots-Tag` on non-HTML assets where required.
+  - Provide a crawler-log analysis pipeline that verifies crawler user-agents via reverse DNS or published IP ranges rather than trusting raw UA strings.
 - **Disaster Recovery (RPO/RTO):** Define encrypted, tamper-resistant backups and recurring restore verification; ensure database restores never resurrect revoked sessions or duplicate external Stripe/payment charges (Section I4).
 
 Include any detailed notes inside your `.orchestrator/proposals/a10-<task-slug>.md` file on disk, and reply to `architect-orchestrator` with the **6-line Return Receipt only**.

@@ -38,7 +38,7 @@
       }
     },
     "hybrid": {
-      "description": "Home Hybrid mode (Cloud Pro/Flash for core + Local RTX 4070 Ollama for explore/general/mcp-seo & semantic embeddings)",
+      "description": "Home Hybrid mode (Cloud Pro/Flash for core & SEO + Local RTX 4070 Ollama for explore/general & semantic embeddings)",
       "semanticMode": "ollama-embed",
       "builtinAgents": {
         "build": "xiaomi-token-plan-ams/mimo-v2.6-flash",
@@ -56,7 +56,7 @@
         "polyglot-data-architect": "xiaomi-token-plan-ams/mimo-v2.6-flash",
         "cross-platform-ui": "xiaomi-token-plan-ams/mimo-v2.6-flash",
         "devops-k8s-cloudflare-sre": "xiaomi-token-plan-ams/mimo-v2.6-flash",
-        "mcp-seo-geo-agent": "ollama/mimo-v2.6:latest"
+        "mcp-seo-geo-agent": "xiaomi-token-plan-ams/mimo-v2.6-flash"
       }
     }
   }
