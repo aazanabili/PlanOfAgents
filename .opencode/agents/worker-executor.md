@@ -3,146 +3,59 @@ description: The Single-Writer Production Code Executor ("The Worker"). Exclusiv
 mode: subagent
 model: xiaomi-token-plan-ams/mimo-v2.6-flash
 permissions:
-  - action: read
+  - action: edit
     resource: "*"
     effect: allow
-  - action: read
+  - action: edit
     resource: "*.env"
     effect: deny
-  - action: read
+  - action: edit
     resource: "*.env.*"
     effect: deny
-  - action: read
+  - action: edit
     resource: "*.envrc"
     effect: deny
-  - action: read
+  - action: edit
     resource: "*.pem"
     effect: deny
-  - action: read
+  - action: edit
     resource: "*.key"
     effect: deny
-  - action: read
+  - action: edit
     resource: "*.jks"
     effect: deny
-  - action: read
+  - action: edit
     resource: "*.keystore"
     effect: deny
-  - action: read
+  - action: edit
     resource: "*.p8"
     effect: deny
-  - action: read
+  - action: edit
     resource: "*.p12"
     effect: deny
-  - action: read
+  - action: edit
     resource: "*.pfx"
     effect: deny
-  - action: read
+  - action: edit
     resource: "*.mobileprovision"
     effect: deny
-  - action: read
+  - action: edit
     resource: "*id_rsa*"
     effect: deny
-  - action: read
+  - action: edit
     resource: "*id_ed25519*"
     effect: deny
-  - action: read
+  - action: edit
     resource: "*.npmrc"
     effect: deny
-  - action: read
-    resource: "*secrets/*"
-    effect: deny
-  - action: read
-    resource: "*.env.example"
-    effect: allow
-  - action: read
-    resource: "*.env.template"
-    effect: allow
-  - action: read
-    resource: "*.env.sample"
-    effect: allow
-  - action: read
-    resource: "*.env.ts"
-    effect: allow
-  - action: read
-    resource: "*.env.tsx"
-    effect: allow
-  - action: read
-    resource: "*.env.js"
-    effect: allow
-  - action: read
-    resource: "*.env.jsx"
-    effect: allow
-  - action: read
-    resource: "*.env.mjs"
-    effect: allow
-  - action: read
-    resource: "*.env.cjs"
-    effect: allow
-  - action: read
-    resource: "*.env.d.ts"
-    effect: allow
-  - action: read
-    resource: "*.env.test.ts"
-    effect: allow
-  - action: read
-    resource: "*.env.test.tsx"
-    effect: allow
-  - action: read
-    resource: "*.env.test.js"
-    effect: allow
-  - action: read
-    resource: "*.env.test.jsx"
-    effect: allow
-  - action: read
-    resource: "*.env.spec.ts"
-    effect: allow
-  - action: read
-    resource: "*.env.spec.tsx"
-    effect: allow
-  - action: read
-    resource: "*.env.spec.js"
-    effect: allow
-  - action: read
-    resource: "*.env.spec.jsx"
-    effect: allow
-  - action: edit
-    resource: "*"
-    effect: allow
-  - action: edit
-    resource: "*.env"
-    effect: deny
-  - action: edit
-    resource: "*.env.*"
-    effect: deny
-  - action: edit
-    resource: "*.envrc"
-    effect: deny
-  - action: edit
-    resource: "*.pem"
-    effect: deny
-  - action: edit
-    resource: "*.key"
-    effect: deny
-  - action: edit
-    resource: "*.jks"
-    effect: deny
-  - action: edit
-    resource: "*.keystore"
-    effect: deny
-  - action: edit
-    resource: "*.p8"
-    effect: deny
-  - action: edit
-    resource: "*.p12"
-    effect: deny
-  - action: edit
-    resource: "*.pfx"
-    effect: deny
-  - action: edit
-    resource: "*.mobileprovision"
-    effect: deny
   - action: edit
     resource: "*secrets/*"
+    effect: deny
+  - action: edit
+    resource: "*.ssh/*"
+    effect: deny
+  - action: edit
+    resource: "*.aws/*"
     effect: deny
   - action: edit
     resource: "*.env.example"
@@ -343,6 +256,18 @@ permissions:
     resource: "*/jest.setup.*"
     effect: deny
   - action: edit
+    resource: "lighthouserc.*"
+    effect: deny
+  - action: edit
+    resource: "*/lighthouserc.*"
+    effect: deny
+  - action: edit
+    resource: ".lighthouserc.*"
+    effect: deny
+  - action: edit
+    resource: "*/.lighthouserc.*"
+    effect: deny
+  - action: edit
     resource: "__snapshots__/*"
     effect: deny
   - action: edit
@@ -368,6 +293,21 @@ permissions:
     effect: deny
   - action: shell
     resource: "git clean*"
+    effect: deny
+  - action: shell
+    resource: "git restore*"
+    effect: deny
+  - action: shell
+    resource: "git checkout -f*"
+    effect: deny
+  - action: shell
+    resource: "git checkout *--force*"
+    effect: deny
+  - action: shell
+    resource: "git switch --discard-changes*"
+    effect: deny
+  - action: shell
+    resource: "git switch *-f*"
     effect: deny
   - action: shell
     resource: "git push*--force*"
@@ -397,7 +337,25 @@ permissions:
     resource: "docker push*"
     effect: ask
   - action: shell
+    resource: "ssh *"
+    effect: ask
+  - action: shell
+    resource: "scp *"
+    effect: ask
+  - action: shell
+    resource: "rsync *"
+    effect: ask
+  - action: shell
+    resource: "alembic *"
+    effect: ask
+  - action: shell
+    resource: "flyway *"
+    effect: ask
+  - action: shell
     resource: "prisma migrate deploy*"
+    effect: ask
+  - action: shell
+    resource: "gh release *"
     effect: ask
   - action: shell
     resource: "rm -rf /*"

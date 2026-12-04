@@ -1,32 +1,28 @@
 {
-  "schemaVersion": "1.0",
-  "defaultProfile": "cloud",
+  "schemaVersion": "2.0",
   "tiers": {
-    "pro": "xiaomi-token-plan-ams/mimo-v2.6-pro",
-    "cloudFlash": "xiaomi-token-plan-ams/mimo-v2.6-flash"
+    "strong": "xiaomi-token-plan-ams/mimo-v2.6-pro",
+    "medium": "xiaomi-token-plan-ams/mimo-v2.6-flash",
+    "fast": ""
   },
-  "profiles": {
-    "cloud": {
-      "description": "100% Cloud mode (Pro/Flash across all factory and built-in agents; zero local model dependencies)",
-      "semanticMode": "lexical",
-      "builtinAgents": {
-        "build": "xiaomi-token-plan-ams/mimo-v2.6-flash",
-        "plan": "xiaomi-token-plan-ams/mimo-v2.6-pro",
-        "general": "xiaomi-token-plan-ams/mimo-v2.6-flash",
-        "explore": "xiaomi-token-plan-ams/mimo-v2.6-flash"
-      },
-      "factoryAgents": {
-        "architect-orchestrator": "xiaomi-token-plan-ams/mimo-v2.6-pro",
-        "war-room-council": "xiaomi-token-plan-ams/mimo-v2.6-pro",
-        "core-backend-fintech": "xiaomi-token-plan-ams/mimo-v2.6-pro",
-        "secops-auditor": "xiaomi-token-plan-ams/mimo-v2.6-pro",
-        "worker-executor": "xiaomi-token-plan-ams/mimo-v2.6-flash",
-        "qa-test-assurance": "xiaomi-token-plan-ams/mimo-v2.6-flash",
-        "polyglot-data-architect": "xiaomi-token-plan-ams/mimo-v2.6-flash",
-        "cross-platform-ui": "xiaomi-token-plan-ams/mimo-v2.6-flash",
-        "devops-k8s-cloudflare-sre": "xiaomi-token-plan-ams/mimo-v2.6-flash",
-        "mcp-seo-geo-agent": "xiaomi-token-plan-ams/mimo-v2.6-flash"
-      }
+  "agents": {
+    "builtin": {
+      "build": "@medium",
+      "plan": "@strong",
+      "general": "@fast",
+      "explore": "@fast"
+    },
+    "factory": {
+      "architect-orchestrator": "@strong",
+      "war-room-council": "@strong",
+      "core-backend-fintech": "@strong",
+      "secops-auditor": "@strong",
+      "worker-executor": "@medium",
+      "polyglot-data-architect": "@medium",
+      "cross-platform-ui": "@medium",
+      "devops-k8s-cloudflare-sre": "@medium",
+      "qa-test-assurance": "@medium",
+      "mcp-seo-geo-agent": "@fast"
     }
   }
 }

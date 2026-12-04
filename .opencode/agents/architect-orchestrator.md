@@ -3,108 +3,6 @@ description: Chief System Architect, O0 Lead Orchestrator (combining O0 + A1 Req
 mode: primary
 model: xiaomi-token-plan-ams/mimo-v2.6-pro
 permissions:
-  - action: read
-    resource: "*"
-    effect: allow
-  - action: read
-    resource: "*.env"
-    effect: deny
-  - action: read
-    resource: "*.env.*"
-    effect: deny
-  - action: read
-    resource: "*.envrc"
-    effect: deny
-  - action: read
-    resource: "*.pem"
-    effect: deny
-  - action: read
-    resource: "*.key"
-    effect: deny
-  - action: read
-    resource: "*.jks"
-    effect: deny
-  - action: read
-    resource: "*.keystore"
-    effect: deny
-  - action: read
-    resource: "*.p8"
-    effect: deny
-  - action: read
-    resource: "*.p12"
-    effect: deny
-  - action: read
-    resource: "*.pfx"
-    effect: deny
-  - action: read
-    resource: "*.mobileprovision"
-    effect: deny
-  - action: read
-    resource: "*id_rsa*"
-    effect: deny
-  - action: read
-    resource: "*id_ed25519*"
-    effect: deny
-  - action: read
-    resource: "*.npmrc"
-    effect: deny
-  - action: read
-    resource: "*secrets/*"
-    effect: deny
-  - action: read
-    resource: "*.env.example"
-    effect: allow
-  - action: read
-    resource: "*.env.template"
-    effect: allow
-  - action: read
-    resource: "*.env.sample"
-    effect: allow
-  - action: read
-    resource: "*.env.ts"
-    effect: allow
-  - action: read
-    resource: "*.env.tsx"
-    effect: allow
-  - action: read
-    resource: "*.env.js"
-    effect: allow
-  - action: read
-    resource: "*.env.jsx"
-    effect: allow
-  - action: read
-    resource: "*.env.mjs"
-    effect: allow
-  - action: read
-    resource: "*.env.cjs"
-    effect: allow
-  - action: read
-    resource: "*.env.d.ts"
-    effect: allow
-  - action: read
-    resource: "*.env.test.ts"
-    effect: allow
-  - action: read
-    resource: "*.env.test.tsx"
-    effect: allow
-  - action: read
-    resource: "*.env.test.js"
-    effect: allow
-  - action: read
-    resource: "*.env.test.jsx"
-    effect: allow
-  - action: read
-    resource: "*.env.spec.ts"
-    effect: allow
-  - action: read
-    resource: "*.env.spec.tsx"
-    effect: allow
-  - action: read
-    resource: "*.env.spec.js"
-    effect: allow
-  - action: read
-    resource: "*.env.spec.jsx"
-    effect: allow
   - action: edit
     resource: "*"
     effect: deny
@@ -263,6 +161,7 @@ Execute every task using the Three Ledgers defined in `AGENTS.md` §1:
      - In `Tier 0–1`, and in `Tier 2` when `factory-gate.mjs route` returns `"SPECIALISTS": "NONE"` (`directPlanAllowed: true`), skip specialist subagents and author `.orchestrator/plans/<name>.md` directly.
    - **Parallel Specialist Round 1 (When `SPECIALISTS` != `NONE`):**
      - Run `node .opencode/scripts/factory-gate.mjs snapshot` once before launching the batch, then invoke all required specialists **in parallel in a single turn** in the main workspace (do NOT create `.worktrees/` for read-only planning).
+     - **OpenCode v2.3.0 Background Subagent Sync:** Subagents execute asynchronously in the background and report via `<subagent>` completion messages. Wait for **ALL** `<subagent>` completions in the batch before calling `factory-gate.mjs verify`. Never overlap `worker-executor` with any other write-capable subagent (`qa-test-assurance`, `secops-auditor`, or another `worker-executor`).
      - Send each specialist a **Compact Task Card (`<= 10 lines`)** only:
        ```text
        TASK: <1-sentence goal>
@@ -272,7 +171,7 @@ Execute every task using the Three Ledgers defined in `AGENTS.md` §1:
        RETURN_CONTRACT: Reply ONLY with the 6-line receipt (CONFIDENCE, ARTIFACT, OWNED_PATHS, CONTRACTS_CHANGED, CONFLICTS, OPEN_QUESTIONS). Constitution is already in your system prompt; do not restate it.
        ```
        *(Prefixes: `a3-` for `polyglot-data-architect`, `a6-` for `core-backend-fintech`, `a5-` for `cross-platform-ui`, `mcp-` for `mcp-seo-geo-agent`, `a10-` for `devops-k8s-cloudflare-sre`.)*
-     - After Round 1 completes, run `node .opencode/scripts/factory-gate.mjs verify specialist`.
+     - After ALL Round 1 `<subagent>` completions arrive, run `node .opencode/scripts/factory-gate.mjs verify <comma-separated-dispatched-specialist-ids>` (e.g., `polyglot-data-architect,core-backend-fintech`).
    - **Conditional Round 2 (Disputes/Collisions Only):**
      - If all Round 1 receipts report `CONFIDENCE: APPROVED` and `CONFLICTS: NONE`, **Round 2 is forbidden**—proceed immediately to Step 3.
      - Invoke Round 2 **only** for specialists that reported `CONFIDENCE: DISPUTE` or a path/contract collision, passing their identical `sessionID`.
@@ -297,13 +196,13 @@ Execute every task using the Three Ledgers defined in `AGENTS.md` §1:
    - **Phase-Gated Execution (Mode A Greenfield & `Tier 3–4`):** Instruct `worker-executor` one phase at a time (`Execute Phase N of .orchestrator/plans/<name>.md`).
    - Around every `worker-executor` invocation, run:
      - Pre-turn: `node .opencode/scripts/factory-gate.mjs snapshot` (pass `--reset-diff` only when explicitly starting an isolated diff baseline without creating a new plan file).
-     - Post-turn: `node .opencode/scripts/factory-gate.mjs verify worker-executor` (validates ownership and writes cumulative active-plan changes to `.orchestrator/state/last-diff.patch` across phases and self-healing retries).
+     - Wait for the `worker-executor` `<subagent>` completion notification, then run post-turn: `node .opencode/scripts/factory-gate.mjs verify worker-executor` (validates ownership and writes cumulative active-plan changes to `.orchestrator/state/last-diff.patch` across phases and self-healing retries).
 
 6. **Step 5 — Diff-Anchored QA (`qa-run`) & SecOps Gates + Signature-Based Self-Healing:**
    - **Gate Dispatch:**
      - `qa-test-assurance`: Instruct to read `.orchestrator/state/last-diff.patch` and the unit under test, run tests via `node .opencode/scripts/factory-gate.mjs qa-run --task <id> --tier <N> --cmd "<concise-test-cmd>"` (auto-generating `artifacts/qa-reports/<task-id>/<run-id>/report.json` and `raw.log`), and return the 6-line QA receipt.
      - `secops-auditor`: Required on all `Tier 3–4` tasks and any `Tier 1–2` task where `secopsRequired: true` (touches auth, money, tenancy, native IPC, or untrusted HTML/URL/exec sinks). Instruct to start from `.orchestrator/state/last-diff.patch`, inspect the enforcement boundary (router/middleware/contract/RLS), update `SECURITY_EVIDENCE_MATRIX.md`, and return the compact SecOps receipt.
-     - In `Tier 1–2`, launch `qa-test-assurance` and `secops-auditor` (when required) **in parallel in a single turn** and verify with `node .opencode/scripts/factory-gate.mjs verify qa-test-assurance,secops-auditor`; in `Tier 3–4`, run sequentially and verify each turn individually.
+     - In `Tier 1–2`, launch `qa-test-assurance` and `secops-auditor` (when required) **in parallel in a single turn**, wait for ALL `<subagent>` completions, and verify with `node .opencode/scripts/factory-gate.mjs verify qa-test-assurance,secops-auditor` (or `qa-test-assurance` alone when SecOps is not required); in `Tier 3–4`, run sequentially (`snapshot` -> wait -> `verify` for each).
    - **Failure-Signature Routing (Max 3/Cycle, 6/Lineage in `.orchestrator/state/<lineage>.json`):**
      - *Compile / Type / Lint error:* Dispatch `worker-executor` directly with the compiler output.
      - *Test failure:* Pass `qa-test-assurance` failure evidence directly to `worker-executor`.
@@ -324,4 +223,4 @@ Execute every task using the Three Ledgers defined in `AGENTS.md` §1:
   1. *Diagnose & Plan:* Route via `factory-gate.mjs route` (consult specialist only if triggered or multi-symptom root cause requires domain analysis) and write `.orchestrator/plans/fix-<name>.md`.
   2. *Failing Test First:* Dispatch `qa-test-assurance` to write a deterministic reproduction test; outcome **MUST be `FAIL`**.
   3. *Single-Session Fix:* Dispatch `worker-executor` once to apply the root-cause fix.
-  4. *Verify:* Run `qa-test-assurance` (**MUST be `PASS`**) and `secops-auditor` (in parallel for `Tier 1–2`, sequential for `Tier 3–4`), then mark `[x]`.
+  4. *Verify:* Run `qa-test-assurance` (**MUST be `PASS`**) and (when `secopsRequired: true` or `Tier >= 3`) `secops-auditor` (in parallel for `Tier 1–2`, sequential for `Tier 3–4`), then mark `[x]`.

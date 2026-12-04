@@ -56,6 +56,23 @@ function tryGit(args, cwd) {
   }
 }
 
+const EMPTY_TREE_HASH = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
+
+function resolveGitHead(cwd) {
+  const inside = tryGit(["rev-parse", "--is-inside-work-tree"], cwd);
+  if (inside !== "true") {
+    failClosed("NOT_A_GIT_REPOSITORY", {
+      cwd,
+      hint: "Initialize git first (`git init`).",
+    });
+  }
+  const head = tryGit(["rev-parse", "--verify", "HEAD"], cwd);
+  if (head) {
+    return { head, diffBase: "HEAD", isUnborn: false };
+  }
+  return { head: "UNBORN_HEAD", diffBase: EMPTY_TREE_HASH, isUnborn: true };
+}
+
 function sha256(content) {
   return createHash("sha256").update(content).digest("hex");
 }
@@ -250,10 +267,7 @@ const IGNORED_HEAVY_PREFIXES = [
 ];
 
 function getTreeState(cwd, id = "latest") {
-  const head = runGit(["rev-parse", "HEAD"], cwd).trim();
-  if (!head) {
-    failClosed("GIT_HEAD_INVALID", { cwd });
-  }
+  const { head, diffBase } = resolveGitHead(cwd);
 
   const untrackedRaw = runGit(["ls-files", "--others", "--exclude-standard"], cwd);
   const ignoredRaw = runGit(
@@ -300,8 +314,8 @@ function getTreeState(cwd, id = "latest") {
     }
   }
 
-  const diffNamesWork = runGit(["diff", "--name-only", "HEAD"], cwd);
-  const diffNamesStaged = runGit(["diff", "--cached", "--name-only", "HEAD"], cwd);
+  const diffNamesWork = runGit(["diff", "--name-only", diffBase], cwd);
+  const diffNamesStaged = runGit(["diff", "--cached", "--name-only", diffBase], cwd);
   const diffFiles = Array.from(
     new Set(
       `${diffNamesWork}\n${diffNamesStaged}`
@@ -313,8 +327,8 @@ function getTreeState(cwd, id = "latest") {
 
   const trackedDiffHashes = {};
   for (const f of diffFiles) {
-    const patchWork = runGit(["diff", "HEAD", "--", f], cwd);
-    const patchStaged = runGit(["diff", "--cached", "HEAD", "--", f], cwd);
+    const patchWork = runGit(["diff", diffBase, "--", f], cwd);
+    const patchStaged = runGit(["diff", "--cached", diffBase, "--", f], cwd);
     trackedDiffHashes[f] = sha256(`${patchWork}\n---STAGED---\n${patchStaged}`);
   }
 
@@ -525,6 +539,7 @@ function cmdVerify(cwd, agentArg, id) {
       updatedAt: post.timestamp,
     });
 
+    const diffBase = post.head === "UNBORN_HEAD" ? EMPTY_TREE_HASH : "HEAD";
     const patchChunks = [];
     const livePatchFiles = [];
     for (const f of mergedFiles) {
@@ -535,7 +550,7 @@ function cmdVerify(cwd, agentArg, id) {
           livePatchFiles.push(f);
         }
       } else if (f in post.trackedDiffHashes) {
-        const p = runGit(["diff", "HEAD", "--", f], cwd);
+        const p = runGit(["diff", diffBase, "--", f], cwd);
         if (p) {
           patchChunks.push(p);
           livePatchFiles.push(f);
@@ -609,6 +624,8 @@ function cmdRoute(cwd, files) {
     /(^|\/)((middleware|proxy)\.[cm]?[jt]s|(next|nuxt|astro|svelte|remix)\.config\.[cm]?[jt]s|vercel\.json|netlify\.toml|_redirects|_headers|app\/(\[[^/]+\]\/)?layout\.[jt]sx?|i18n\/(routing|request)\.[jt]s)$/;
   // Public render surfaces: no specialist, only an SEO smoke flag for QA.
   const PUBLIC_RENDER_PATH_REGEX = /(^|\/)(pages|app|routes|views|layouts)(\/|$)/;
+  const BACKEND_NON_PUBLIC_PATH_REGEX =
+    /(^|\/)(api|server|backend|domain|application|services|controllers|workers|queues|jobs|middleware|ipc|src-tauri|electron|db|database|prisma|drizzle|migrations?)(\/|$)/;
   const HARD_SECURITY_FINTECH_REGEX =
     /\b(BigInt|Decimal|MinorUnits|ledger_postings|ledger_entries|stripe\.webhooks|Argon2|verifyToken|current_tenant_id|SELECT\s+.*\s+FOR\s+UPDATE|Serializable|fencingToken)\b/i;
   const SOFT_FINTECH_AUTH_REGEX =
@@ -735,18 +752,19 @@ function cmdRoute(cwd, files) {
     }
 
     // SEO / GEO / ASO artifacts and routing controls -> Tier 2 + specialist; public render paths -> QA smoke flag only
+    const isBackendApiPath = /(^|\/)(api|server|backend)(\/|$)/.test(lower);
     if (
       /(^|\/)(seo|geo|aso|fastlane)(\/|\.|$)/.test(lower) ||
       /(robots\.txt|sitemap.*\.xml|llms(-full)?\.txt|manifest\.json|assetlinks\.json|apple-app-site-association)$/.test(
         lower
       ) ||
-      SEO_ROUTING_PATH_REGEX.test(lower)
+      (!isBackendApiPath && SEO_ROUTING_PATH_REGEX.test(lower))
     ) {
       riskNum = Math.max(riskNum, 2);
       specialists.add("mcp-seo-geo-agent");
       seoRegressionCheck = true;
       reasons.push(`SEO/ASO/routing-control path (${f}) -> mcp-seo-geo-agent + seoRegressionCheck`);
-    } else if (PUBLIC_RENDER_PATH_REGEX.test(lower) && !isDoc) {
+    } else if (PUBLIC_RENDER_PATH_REGEX.test(lower) && !isDoc && !BACKEND_NON_PUBLIC_PATH_REGEX.test(lower)) {
       seoRegressionCheck = true;
       reasons.push(`Public render path (${f}) -> seoRegressionCheck (no specialist)`);
     }
@@ -879,14 +897,22 @@ async function cmdMap(cwd) {
     }
   }
 
+  let detectedPm = null;
+  if (existsSync(join(cwd, "pnpm-lock.yaml"))) detectedPm = "pnpm";
+  else if (existsSync(join(cwd, "yarn.lock"))) detectedPm = "yarn";
+  else if (existsSync(join(cwd, "bun.lock")) || existsSync(join(cwd, "bun.lockb"))) detectedPm = "bun";
+  else if (existsSync(join(cwd, "package-lock.json"))) detectedPm = "npm";
+  else if (existsSync(join(cwd, "package.json"))) detectedPm = "pnpm";
+
   let scriptsSummary = "";
   const pkgPath = join(cwd, "package.json");
   if (existsSync(pkgPath)) {
     try {
       const pkg = JSON.parse(readFileSync(pkgPath, "utf8"));
       if (pkg.scripts) {
+        const pm = detectedPm || "pnpm";
         scriptsSummary = Object.entries(pkg.scripts)
-          .map(([k, v]) => `  - \`pnpm ${k}\`: \`${v}\``)
+          .map(([k, v]) => `  - \`${pm === "npm" ? `npm run ${k}` : `${pm} ${k}`}\`: \`${v}\``)
           .join("\n");
       }
     } catch { }
@@ -907,6 +933,7 @@ async function cmdMap(cwd) {
     "",
     "## 1. Detected Manifests & Governance",
     `- **Manifests:** ${manifests.length ? manifests.map((m) => `\`${m}\``).join(", ") : "None at root"}`,
+    ...(detectedPm ? [`- **Detected Package Manager:** \`${detectedPm}\``] : []),
     `- **Governance Files:** ${govFiles.length ? govFiles.map((g) => `\`${g}\``).join(", ") : "Unlocked (Stage 1A / Mode 0)"}`,
     "",
     "## 2. Top-Level Directory Layout",
@@ -1066,14 +1093,15 @@ function isQaFingerprintExcluded(filePath) {
 }
 
 function getNonSecretDirtyFingerprint(cwd) {
-  const head = runGit(["rev-parse", "HEAD"], cwd).trim();
-  const baseRevision =
-    tryGit(["merge-base", "HEAD", "origin/master"], cwd) ||
-    tryGit(["merge-base", "HEAD", "origin/main"], cwd) ||
-    head;
+  const { head, diffBase, isUnborn } = resolveGitHead(cwd);
+  const baseRevision = isUnborn
+    ? "UNBORN_HEAD"
+    : tryGit(["merge-base", "HEAD", "origin/master"], cwd) ||
+      tryGit(["merge-base", "HEAD", "origin/main"], cwd) ||
+      head;
 
-  const diffWorkFiles = runGit(["diff", "--name-only", "HEAD"], cwd).split(/\r?\n/);
-  const diffStagedFiles = runGit(["diff", "--cached", "--name-only", "HEAD"], cwd).split(/\r?\n/);
+  const diffWorkFiles = runGit(["diff", "--name-only", diffBase], cwd).split(/\r?\n/);
+  const diffStagedFiles = runGit(["diff", "--cached", "--name-only", diffBase], cwd).split(/\r?\n/);
   const trackedFiles = Array.from(
     new Set(
       [...diffWorkFiles, ...diffStagedFiles]
@@ -1084,8 +1112,8 @@ function getNonSecretDirtyFingerprint(cwd) {
 
   const trackedParts = [];
   for (const f of trackedFiles) {
-    const patchWork = runGit(["diff", "HEAD", "--", f], cwd);
-    const patchStaged = runGit(["diff", "--cached", "HEAD", "--", f], cwd);
+    const patchWork = runGit(["diff", diffBase, "--", f], cwd);
+    const patchStaged = runGit(["diff", "--cached", diffBase, "--", f], cwd);
     trackedParts.push(`T:${f}:${sha256(`${patchWork}\n---STAGED---\n${patchStaged}`)}`);
   }
 
@@ -1135,11 +1163,11 @@ function parseTestCounts(output) {
     }
   }
 
-  // 2. Node built-in test runner (`node --test`): `# pass N`, `# fail N`, `# skipped N`
+  // 2. Node built-in test runner (`node --test`): `# pass N` (TAP) or `ℹ pass N` (spec)
   if (!matched) {
-    const nodePass = clean.match(/^#\s+pass\s+(\d+)/im);
-    const nodeFail = clean.match(/^#\s+fail\s+(\d+)/im);
-    const nodeSkip = clean.match(/^#\s+skipped\s+(\d+)/im);
+    const nodePass = clean.match(/^(?:#|ℹ)\s+pass\s+(\d+)/im);
+    const nodeFail = clean.match(/^(?:#|ℹ)\s+fail\s+(\d+)/im);
+    const nodeSkip = clean.match(/^(?:#|ℹ)\s+skipped\s+(\d+)/im);
     if (nodePass || nodeFail || nodeSkip) {
       matched = true;
       passed = Number(nodePass?.[1] || 0);

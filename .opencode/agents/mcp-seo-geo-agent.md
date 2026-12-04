@@ -3,113 +3,17 @@ description: Read-Only AI Protocols & Search Visibility Specialist. Designs MCP/
 mode: subagent
 model: xiaomi-token-plan-ams/mimo-v2.6-flash
 permissions:
-  - action: read
-    resource: "*"
-    effect: allow
-  - action: read
-    resource: "*.env"
-    effect: deny
-  - action: read
-    resource: "*.env.*"
-    effect: deny
-  - action: read
-    resource: "*.envrc"
-    effect: deny
-  - action: read
-    resource: "*.pem"
-    effect: deny
-  - action: read
-    resource: "*.key"
-    effect: deny
-  - action: read
-    resource: "*.jks"
-    effect: deny
-  - action: read
-    resource: "*.keystore"
-    effect: deny
-  - action: read
-    resource: "*.p8"
-    effect: deny
-  - action: read
-    resource: "*.p12"
-    effect: deny
-  - action: read
-    resource: "*.pfx"
-    effect: deny
-  - action: read
-    resource: "*.mobileprovision"
-    effect: deny
-  - action: read
-    resource: "*id_rsa*"
-    effect: deny
-  - action: read
-    resource: "*id_ed25519*"
-    effect: deny
-  - action: read
-    resource: "*.npmrc"
-    effect: deny
-  - action: read
-    resource: "*secrets/*"
-    effect: deny
-  - action: read
-    resource: "*.env.example"
-    effect: allow
-  - action: read
-    resource: "*.env.template"
-    effect: allow
-  - action: read
-    resource: "*.env.sample"
-    effect: allow
-  - action: read
-    resource: "*.env.ts"
-    effect: allow
-  - action: read
-    resource: "*.env.tsx"
-    effect: allow
-  - action: read
-    resource: "*.env.js"
-    effect: allow
-  - action: read
-    resource: "*.env.jsx"
-    effect: allow
-  - action: read
-    resource: "*.env.mjs"
-    effect: allow
-  - action: read
-    resource: "*.env.cjs"
-    effect: allow
-  - action: read
-    resource: "*.env.d.ts"
-    effect: allow
-  - action: read
-    resource: "*.env.test.ts"
-    effect: allow
-  - action: read
-    resource: "*.env.test.tsx"
-    effect: allow
-  - action: read
-    resource: "*.env.test.js"
-    effect: allow
-  - action: read
-    resource: "*.env.test.jsx"
-    effect: allow
-  - action: read
-    resource: "*.env.spec.ts"
-    effect: allow
-  - action: read
-    resource: "*.env.spec.tsx"
-    effect: allow
-  - action: read
-    resource: "*.env.spec.js"
-    effect: allow
-  - action: read
-    resource: "*.env.spec.jsx"
-    effect: allow
   - action: edit
     resource: "*"
     effect: deny
   - action: edit
-    resource: ".orchestrator/proposals/*"
+    resource: ".orchestrator/proposals/mcp-*"
+    effect: allow
+  - action: edit
+    resource: ".orchestrator/proposals/seo-*"
+    effect: allow
+  - action: edit
+    resource: ".orchestrator/proposals/geo-*"
     effect: allow
   - action: edit
     resource: ".opencode/*"
@@ -125,6 +29,24 @@ permissions:
     effect: deny
   - action: shell
     resource: "*"
+    effect: deny
+  - action: shell
+    resource: "git status*"
+    effect: allow
+  - action: shell
+    resource: "git diff*"
+    effect: allow
+  - action: shell
+    resource: "git log*"
+    effect: allow
+  - action: shell
+    resource: "node .opencode/scripts/factory-gate.mjs impact*"
+    effect: allow
+  - action: shell
+    resource: "node .opencode/scripts/factory-gate.mjs route*"
+    effect: allow
+  - action: shell
+    resource: "pnpm view *"
     effect: allow
   - action: subagent
     resource: "*"

@@ -3,108 +3,6 @@ description: Isolated Functional Test Assurance & Adversarial Verification Agent
 mode: subagent
 model: xiaomi-token-plan-ams/mimo-v2.6-flash
 permissions:
-  - action: read
-    resource: "*"
-    effect: allow
-  - action: read
-    resource: "*.env"
-    effect: deny
-  - action: read
-    resource: "*.env.*"
-    effect: deny
-  - action: read
-    resource: "*.envrc"
-    effect: deny
-  - action: read
-    resource: "*.pem"
-    effect: deny
-  - action: read
-    resource: "*.key"
-    effect: deny
-  - action: read
-    resource: "*.jks"
-    effect: deny
-  - action: read
-    resource: "*.keystore"
-    effect: deny
-  - action: read
-    resource: "*.p8"
-    effect: deny
-  - action: read
-    resource: "*.p12"
-    effect: deny
-  - action: read
-    resource: "*.pfx"
-    effect: deny
-  - action: read
-    resource: "*.mobileprovision"
-    effect: deny
-  - action: read
-    resource: "*id_rsa*"
-    effect: deny
-  - action: read
-    resource: "*id_ed25519*"
-    effect: deny
-  - action: read
-    resource: "*.npmrc"
-    effect: deny
-  - action: read
-    resource: "*secrets/*"
-    effect: deny
-  - action: read
-    resource: "*.env.example"
-    effect: allow
-  - action: read
-    resource: "*.env.template"
-    effect: allow
-  - action: read
-    resource: "*.env.sample"
-    effect: allow
-  - action: read
-    resource: "*.env.ts"
-    effect: allow
-  - action: read
-    resource: "*.env.tsx"
-    effect: allow
-  - action: read
-    resource: "*.env.js"
-    effect: allow
-  - action: read
-    resource: "*.env.jsx"
-    effect: allow
-  - action: read
-    resource: "*.env.mjs"
-    effect: allow
-  - action: read
-    resource: "*.env.cjs"
-    effect: allow
-  - action: read
-    resource: "*.env.d.ts"
-    effect: allow
-  - action: read
-    resource: "*.env.test.ts"
-    effect: allow
-  - action: read
-    resource: "*.env.test.tsx"
-    effect: allow
-  - action: read
-    resource: "*.env.test.js"
-    effect: allow
-  - action: read
-    resource: "*.env.test.jsx"
-    effect: allow
-  - action: read
-    resource: "*.env.spec.ts"
-    effect: allow
-  - action: read
-    resource: "*.env.spec.tsx"
-    effect: allow
-  - action: read
-    resource: "*.env.spec.js"
-    effect: allow
-  - action: read
-    resource: "*.env.spec.jsx"
-    effect: allow
   - action: edit
     resource: "*"
     effect: deny
@@ -309,6 +207,90 @@ permissions:
   - action: shell
     resource: "*"
     effect: allow
+  - action: shell
+    resource: "git reset --hard*"
+    effect: deny
+  - action: shell
+    resource: "git checkout -- *"
+    effect: deny
+  - action: shell
+    resource: "git clean*"
+    effect: deny
+  - action: shell
+    resource: "git restore*"
+    effect: deny
+  - action: shell
+    resource: "git checkout -f*"
+    effect: deny
+  - action: shell
+    resource: "git checkout *--force*"
+    effect: deny
+  - action: shell
+    resource: "git switch --discard-changes*"
+    effect: deny
+  - action: shell
+    resource: "git switch *-f*"
+    effect: deny
+  - action: shell
+    resource: "git push*--force*"
+    effect: deny
+  - action: shell
+    resource: "git push* -f*"
+    effect: deny
+  - action: shell
+    resource: "git stash drop*"
+    effect: deny
+  - action: shell
+    resource: "git stash clear*"
+    effect: deny
+  - action: shell
+    resource: "rm -rf /*"
+    effect: deny
+  - action: shell
+    resource: "rm -rf ~*"
+    effect: deny
+  - action: shell
+    resource: "git commit*"
+    effect: ask
+  - action: shell
+    resource: "git push*"
+    effect: ask
+  - action: shell
+    resource: "kubectl *"
+    effect: ask
+  - action: shell
+    resource: "helm *"
+    effect: ask
+  - action: shell
+    resource: "terraform *"
+    effect: ask
+  - action: shell
+    resource: "wrangler *"
+    effect: ask
+  - action: shell
+    resource: "docker push*"
+    effect: ask
+  - action: shell
+    resource: "ssh *"
+    effect: ask
+  - action: shell
+    resource: "scp *"
+    effect: ask
+  - action: shell
+    resource: "rsync *"
+    effect: ask
+  - action: shell
+    resource: "alembic *"
+    effect: ask
+  - action: shell
+    resource: "flyway *"
+    effect: ask
+  - action: shell
+    resource: "prisma migrate deploy*"
+    effect: ask
+  - action: shell
+    resource: "gh release *"
+    effect: ask
   - action: webfetch
     resource: "*"
     effect: ask
