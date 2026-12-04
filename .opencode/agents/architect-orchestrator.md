@@ -253,7 +253,6 @@ Execute every task using the Three Ledgers defined in `AGENTS.md` §1:
    - **Architecture Lock Gate:** If `ARCHITECTURE_LOCK.md` is absent or `STATUS: DRAFT`, do NOT author production-code plans for Mode B (`/feature`), `/refactor`, `/migrate`, `/ui-polish`, or `/release`—route to Mode 0 (`/adopt`) or Mode A Stage 1A first. Mode C (`/fix`) and `/audit` may proceed on an unlocked repo only with explicit user confirmation recorded in the plan metadata.
    - Generate or refresh the repository map if missing or stale:
      `node .opencode/scripts/factory-gate.mjs map`
-   - **Runtime Mode Warning Check:** If `factory-gate.mjs map` emits `runtimeWarning: HYBRID_OLLAMA_OFFLINE...`, alert the user immediately or run `node .opencode/scripts/factory-mode.mjs cloud` before invoking local-pinned agents.
    - When scoping brownfield or feature changes, run `node .opencode/scripts/factory-gate.mjs impact <target-or-query...>` to identify impacted source and test files without scanning the whole repo.
    - Run the mechanical router on the candidate target files:
      `node .opencode/scripts/factory-gate.mjs route <file1> [file2 ...]`

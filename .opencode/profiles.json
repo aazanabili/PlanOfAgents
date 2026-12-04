@@ -1,50 +1,19 @@
 {
   "schemaVersion": "1.0",
   "defaultProfile": "cloud",
-  "ollama": {
-    "baseURL": "http://127.0.0.1:11434",
-    "apiBaseURL": "http://127.0.0.1:11434/v1",
-    "chatModel": "mimo-v2.6:latest",
-    "embedModel": "embeddinggemma-2:latest",
-    "probeTimeoutMs": 600,
-    "embedTimeoutMs": 800
-  },
   "tiers": {
     "pro": "xiaomi-token-plan-ams/mimo-v2.6-pro",
-    "cloudFlash": "xiaomi-token-plan-ams/mimo-v2.6-flash",
-    "localChat": "ollama/mimo-v2.6:latest"
+    "cloudFlash": "xiaomi-token-plan-ams/mimo-v2.6-flash"
   },
   "profiles": {
     "cloud": {
-      "description": "100% Cloud mode (away from home / no local Ollama required)",
+      "description": "100% Cloud mode (Pro/Flash across all factory and built-in agents; zero local model dependencies)",
       "semanticMode": "lexical",
       "builtinAgents": {
         "build": "xiaomi-token-plan-ams/mimo-v2.6-flash",
         "plan": "xiaomi-token-plan-ams/mimo-v2.6-pro",
         "general": "xiaomi-token-plan-ams/mimo-v2.6-flash",
         "explore": "xiaomi-token-plan-ams/mimo-v2.6-flash"
-      },
-      "factoryAgents": {
-        "architect-orchestrator": "xiaomi-token-plan-ams/mimo-v2.6-pro",
-        "war-room-council": "xiaomi-token-plan-ams/mimo-v2.6-pro",
-        "core-backend-fintech": "xiaomi-token-plan-ams/mimo-v2.6-pro",
-        "secops-auditor": "xiaomi-token-plan-ams/mimo-v2.6-pro",
-        "worker-executor": "xiaomi-token-plan-ams/mimo-v2.6-flash",
-        "qa-test-assurance": "xiaomi-token-plan-ams/mimo-v2.6-flash",
-        "polyglot-data-architect": "xiaomi-token-plan-ams/mimo-v2.6-flash",
-        "cross-platform-ui": "xiaomi-token-plan-ams/mimo-v2.6-flash",
-        "devops-k8s-cloudflare-sre": "xiaomi-token-plan-ams/mimo-v2.6-flash",
-        "mcp-seo-geo-agent": "xiaomi-token-plan-ams/mimo-v2.6-flash"
-      }
-    },
-    "hybrid": {
-      "description": "Home Hybrid mode (Cloud Pro/Flash for core & SEO + Local RTX 4070 Ollama for explore/general & semantic embeddings)",
-      "semanticMode": "ollama-embed",
-      "builtinAgents": {
-        "build": "xiaomi-token-plan-ams/mimo-v2.6-flash",
-        "plan": "xiaomi-token-plan-ams/mimo-v2.6-pro",
-        "general": "ollama/mimo-v2.6:latest",
-        "explore": "ollama/mimo-v2.6:latest"
       },
       "factoryAgents": {
         "architect-orchestrator": "xiaomi-token-plan-ams/mimo-v2.6-pro",

@@ -220,7 +220,6 @@ function isInternalGateFile(filePath, id) {
     norm === ".orchestrator/state/worker-session.json" ||
     norm === ".orchestrator/state/last-diff.patch" ||
     norm === ".orchestrator/state/mode-state.json" ||
-    norm === ".orchestrator/state/semantic-index.json" ||
     norm === ".orchestrator/state/qa-last-summary.json"
   );
 }
@@ -847,52 +846,6 @@ function cmdRoute(cwd, files) {
   );
 }
 
-async function detectHybridOllamaWarning(cwd) {
-  let usesOllama = false;
-  const opencodePath = join(cwd, "opencode.json");
-  let ollamaBase = "http://127.0.0.1:11434";
-
-  if (existsSync(opencodePath)) {
-    try {
-      const cfg = JSON.parse(readFileSync(opencodePath, "utf8"));
-      const apiBase = cfg?.provider?.ollama?.options?.baseURL;
-      if (typeof apiBase === "string" && apiBase.length > 0) {
-        ollamaBase = apiBase.replace(/\/v1\/?$/, "");
-      }
-      for (const agentCfg of Object.values(cfg?.agents || {})) {
-        if (String(agentCfg?.model || "").startsWith("ollama/")) {
-          usesOllama = true;
-        }
-      }
-    } catch { }
-  }
-
-  const mcpPath = join(cwd, ".opencode", "agents", "mcp-seo-geo-agent.md");
-  if (!usesOllama && existsSync(mcpPath)) {
-    try {
-      const raw = readFileSync(mcpPath, "utf8");
-      if (/^model:\s*ollama\//m.test(raw)) {
-        usesOllama = true;
-      }
-    } catch { }
-  }
-
-  if (!usesOllama) return null;
-
-  try {
-    const res = await fetch(`${ollamaBase}/api/tags`, {
-      method: "GET",
-      signal: AbortSignal.timeout(600),
-    });
-    if (!res.ok) {
-      return `HYBRID_OLLAMA_OFFLINE (HTTP ${res.status}): Run 'node .opencode/scripts/factory-mode.mjs cloud' or start Ollama.`;
-    }
-    return null;
-  } catch {
-    return "HYBRID_OLLAMA_OFFLINE: Run 'node .opencode/scripts/factory-mode.mjs cloud' or start Ollama.";
-  }
-}
-
 async function cmdMap(cwd) {
   const ignoreDirs = new Set([
     ".git", "node_modules", "target", "dist", "build", ".next",
@@ -967,12 +920,10 @@ async function cmdMap(cwd) {
   const outPath = join(outDir, "REPO_MAP.md");
   writeFileSync(outPath, content, "utf8");
 
-  const runtimeWarning = await detectHybridOllamaWarning(cwd);
   const payload = {
     status: "OK",
     path: ".orchestrator/REPO_MAP.md",
     entries: topEntries.length,
-    ...(runtimeWarning ? { runtimeWarning } : {}),
   };
   console.log(JSON.stringify(payload));
 }
@@ -1017,67 +968,6 @@ function walkWorkspaceFiles(cwd) {
   }
   walk("");
   return files;
-}
-
-function cosineSimilarity(a, b) {
-  if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length || a.length === 0) return 0;
-  let dot = 0;
-  let na = 0;
-  let nb = 0;
-  for (let i = 0; i < a.length; i++) {
-    dot += a[i] * b[i];
-    na += a[i] * a[i];
-    nb += b[i] * b[i];
-  }
-  const denom = Math.sqrt(na) * Math.sqrt(nb);
-  return denom === 0 ? 0 : dot / denom;
-}
-
-async function fetchOllamaEmbeddingsBatch(baseURL, model, inputs, timeoutMs = 800) {
-  if (!Array.isArray(inputs) || inputs.length === 0) return [];
-  const base = baseURL.replace(/\/$/, "");
-  const cleanInputs = inputs.map((s) => String(s).slice(0, 2000));
-  const effectiveTimeout = Math.max(timeoutMs, 1500);
-
-  // 1. Try modern batch /api/embed endpoint
-  try {
-    const res = await fetch(`${base}/api/embed`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ model, input: cleanInputs }),
-      signal: AbortSignal.timeout(effectiveTimeout),
-    });
-    if (res.ok) {
-      const data = await res.json();
-      if (Array.isArray(data?.embeddings) && data.embeddings.length === cleanInputs.length) {
-        return data.embeddings;
-      }
-    } else if (res.status !== 404 && res.status !== 405) {
-      return null;
-    }
-  } catch {
-    return null;
-  }
-
-  // 2. Legacy Ollama fallback (/api/embeddings one-by-one)
-  const out = [];
-  for (const prompt of cleanInputs) {
-    try {
-      const res = await fetch(`${base}/api/embeddings`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ model, prompt }),
-        signal: AbortSignal.timeout(timeoutMs),
-      });
-      if (!res.ok) return null;
-      const data = await res.json();
-      if (!Array.isArray(data?.embedding)) return null;
-      out.push(data.embedding);
-    } catch {
-      return null;
-    }
-  }
-  return out;
 }
 
 function fileStem(relPath) {
@@ -1136,160 +1026,7 @@ async function cmdImpact(cwd, targets) {
     }
   }
 
-  // Optional semantic boost via local embeddinggemma-2 when mode is hybrid/ollama-embed
-  let impactMode = "lexical-import-graph";
-  const stateDir = join(cwd, ".orchestrator", "state");
-  const modeStatePath = join(stateDir, "mode-state.json");
-  const profilesPath = join(cwd, ".opencode", "profiles.json");
-  let semanticEnabled = false;
-  let ollamaBase = "http://127.0.0.1:11434";
-  let embedModel = "embeddinggemma-2:latest";
-  let embedTimeoutMs = 800;
-
-  if (existsSync(modeStatePath)) {
-    try {
-      const ms = JSON.parse(readFileSync(modeStatePath, "utf8"));
-      semanticEnabled = ms?.semanticMode === "ollama-embed";
-    } catch { }
-  }
-  if (existsSync(profilesPath)) {
-    try {
-      const prof = JSON.parse(readFileSync(profilesPath, "utf8"));
-      ollamaBase = prof?.ollama?.baseURL || ollamaBase;
-      embedModel = prof?.ollama?.embedModel || embedModel;
-      embedTimeoutMs = prof?.ollama?.embedTimeoutMs || embedTimeoutMs;
-    } catch { }
-  }
-
-  const MAX_SEMANTIC_CANDIDATES = 80;
-  if (semanticEnabled && allFiles.length > 0) {
-    const queryTextParts = [];
-    for (const t of normTargets) {
-      const abs = join(cwd, t);
-      if (existsSync(abs) && statSync(abs).isFile()) {
-        queryTextParts.push(`${t}\n${readFileSync(abs, "utf8").slice(0, 1500)}`);
-      } else {
-        queryTextParts.push(t);
-      }
-    }
-    const queryRes = await fetchOllamaEmbeddingsBatch(
-      ollamaBase,
-      embedModel,
-      [queryTextParts.join("\n---\n")],
-      embedTimeoutMs
-    );
-    const queryVec = queryRes?.[0] || null;
-    if (queryVec) {
-      impactMode = "ollama-embed";
-      const indexPath = join(stateDir, "semantic-index.json");
-      let indexCache = {};
-      if (existsSync(indexPath)) {
-        try {
-          indexCache = JSON.parse(readFileSync(indexPath, "utf8"));
-        } catch { }
-      }
-      let cacheUpdated = false;
-
-      // Select bounded candidate set so large monorepos stay fast without a hard file-count cutoff
-      let candidates;
-      if (allFiles.length <= MAX_SEMANTIC_CANDIDATES) {
-        candidates = allFiles;
-      } else {
-        const combined = [...sourceScores.entries(), ...testScores.entries()]
-          .sort((a, b) => b[1] - a[1])
-          .slice(0, 60)
-          .map(([f]) => f);
-        const candidateSet = new Set(combined);
-        for (const f of allFiles) {
-          if (candidateSet.size >= MAX_SEMANTIC_CANDIDATES) break;
-          if (
-            matchesAny(f, QA_TEST_PATTERNS) ||
-            /(^|\/)(shared-contracts|contracts|schemas?)(\/|$)/i.test(f)
-          ) {
-            candidateSet.add(f);
-          }
-        }
-        for (const f of allFiles) {
-          if (candidateSet.size >= MAX_SEMANTIC_CANDIDATES) break;
-          candidateSet.add(f);
-        }
-        candidates = Array.from(candidateSet);
-      }
-
-      const fileVecs = new Map();
-      const missingBatch = [];
-      for (const f of candidates) {
-        try {
-          const text = readFileSync(join(cwd, f), "utf8");
-          const hash = sha256(text);
-          if (indexCache[f]?.hash === hash && Array.isArray(indexCache[f]?.vec)) {
-            fileVecs.set(f, indexCache[f].vec);
-          } else {
-            missingBatch.push({ f, hash, prompt: `${f}\n${text.slice(0, 2000)}` });
-          }
-        } catch { }
-      }
-
-      const BATCH_SIZE = 16;
-      for (let i = 0; i < missingBatch.length; i += BATCH_SIZE) {
-        const slice = missingBatch.slice(i, i + BATCH_SIZE);
-        const vecs = await fetchOllamaEmbeddingsBatch(
-          ollamaBase,
-          embedModel,
-          slice.map((item) => item.prompt),
-          embedTimeoutMs
-        );
-        if (!vecs) {
-          impactMode = "lexical-fallback";
-          break;
-        }
-        for (let j = 0; j < slice.length; j++) {
-          const item = slice[j];
-          const vec = vecs[j];
-          if (Array.isArray(vec)) {
-            fileVecs.set(item.f, vec);
-            indexCache[item.f] = { hash: item.hash, vec };
-            cacheUpdated = true;
-          }
-        }
-      }
-
-      for (const [f, vec] of fileVecs.entries()) {
-        const sim = cosineSimilarity(queryVec, vec);
-        if (sim > 0.35) {
-          const boost = Math.round(sim * 25);
-          if (matchesAny(f, QA_TEST_PATTERNS)) {
-            testScores.set(f, (testScores.get(f) || 0) + boost);
-          } else {
-            sourceScores.set(f, (sourceScores.get(f) || 0) + boost);
-          }
-        }
-      }
-
-      // Prune deleted files and cap cache size at 500 entries
-      const liveSet = new Set(allFiles);
-      for (const cachedFile of Object.keys(indexCache)) {
-        if (!liveSet.has(cachedFile)) {
-          delete indexCache[cachedFile];
-          cacheUpdated = true;
-        }
-      }
-      const cacheKeys = Object.keys(indexCache);
-      if (cacheKeys.length > 500) {
-        for (const k of cacheKeys.slice(0, cacheKeys.length - 500)) {
-          delete indexCache[k];
-        }
-        cacheUpdated = true;
-      }
-
-      if (cacheUpdated) {
-        mkdirSync(stateDir, { recursive: true });
-        writeFileSync(indexPath, JSON.stringify(indexCache), "utf8");
-      }
-    } else {
-      impactMode = "lexical-fallback";
-    }
-  }
+  const impactMode = "lexical-import-graph";
 
   const impactedSourceFiles = Array.from(sourceScores.entries())
     .sort((a, b) => b[1] - a[1])

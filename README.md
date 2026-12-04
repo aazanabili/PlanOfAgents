@@ -1,6 +1,6 @@
-# OpenCode Project-Ready Configuration Package (v3.2 — Dual-Mode Hybrid/Cloud & Fast-QA Factory)
+# OpenCode Project-Ready Configuration Package (v3.3 — 100% Cloud & Fast-QA Factory)
 
-Copy **`opencode.json`**, **`AGENTS.md`**, and **`.opencode/`** into the root of the target project. Do not copy this `README.md`, `.git/`, `.gitignore`, or `.gitattributes` (unless you also want LF normalization in the target repo). The tree below matches the files in this repository. OpenCode then runs the **Contract-Driven Autonomous Software Factory** across **Web + Windows + Linux + Android + Apple (iOS/macOS)**, with one-command switching between **Home Hybrid (`Ollama` + Cloud)** and **Away-from-Home (`100% Cloud`)**.
+Copy **`opencode.json`**, **`AGENTS.md`**, and **`.opencode/`** into the root of the target project. Do not copy this `README.md`, `.git/`, `.gitignore`, or `.gitattributes` (unless you also want LF normalization in the target repo). The tree below matches the files in this repository. OpenCode then runs the **Contract-Driven Autonomous Software Factory** across **Web + Windows + Linux + Android + Apple (iOS/macOS)** in **100% Cloud mode** (zero local model dependencies).
 
 ---
 
@@ -10,12 +10,12 @@ Simply copy **`opencode.json`**, **`AGENTS.md`**, and the **`.opencode/`** folde
 
 ```text
 <Your-Project-Root>/
-├── opencode.json                        # default_agent, instructions: [], Ollama provider, explicit built-in models, policies, global permissions
-├── AGENTS.md                            # Project Constitution, Three Ledgers, Dual-Mode & Fast-QA Packet (v3.2)
+├── opencode.json                        # default_agent, instructions: [], explicit built-in cloud models, policies, global permissions
+├── AGENTS.md                            # Project Constitution, Three Ledgers, Cloud & Fast-QA Packet (v3.3)
 └── .opencode/                           # Hidden OpenCode project folder containing profiles, scripts, agents, skills, commands, and rules
-    ├── profiles.json                    # Dual-Mode model map (cloud default vs hybrid Home Ollama + RTX 4070 embeddings)
+    ├── profiles.json                    # Cloud model tier map (Pro / Cloud Flash across all factory and built-in agents)
     ├── scripts/
-    │   ├── factory-mode.mjs             # Profile switcher & Ollama probe: auto | hybrid | cloud | status
+    │   ├── factory-mode.mjs             # Cloud profile manager & local Git stealth excluder: cloud | status | git-hide | git-unhide
     │   └── factory-gate.mjs             # Deterministic Git Gate (snapshot, verify), Calibrated Router (route), Map (map), Impact (impact), & Fast-QA Runner (qa-run)
     ├── rules/
     │   ├── 01-clean-code-policy.md          # Clean Code & Hexagonal Architecture Policy (compiled into Worker & SecOps bodies)
@@ -69,8 +69,8 @@ When working inside a **team repository** and you want **zero footprint** in `gi
 
 ```bash
 node .opencode/scripts/factory-mode.mjs git-hide              # Hides factory + all generated root docs & reports in .git/info/exclude
-# Or combine with startup auto-mode:
-node .opencode/scripts/factory-mode.mjs auto --hide-git
+# Or apply Cloud profile + hide in one command:
+node .opencode/scripts/factory-mode.mjs cloud --hide-git
 ```
 
 - Uses Git's local-only `.git/info/exclude` (never touches the team's `.gitignore` and never gets pushed).
@@ -164,7 +164,7 @@ Composition order for this package:
 
 `opencode.json` sets `"instructions": []` so `@explore`, `@general`, `war-room-council`, and `architect-orchestrator` do not pay a 45 KB static token tax on every turn. Instead, universal architectural, financial, Redis, migration, and security invariants live in `AGENTS.md` (v3.2), while the detailed enforcement clauses of `.opencode/rules/01-clean-code-policy.md`, `.opencode/rules/02-cross-platform-security-policy.md`, and `.opencode/rules/03-functional-test-assurance-policy.md` are compiled directly into the prompt bodies of `worker-executor.md`, `secops-auditor.md`, and `qa-test-assurance.md` (and domain slices into each specialist's prompt body). Rule `04` is cited in `mcp-seo-geo-agent.md`.
 
-`default_agent` is `architect-orchestrator`. No top-level `model` is set. `opencode.json` defines `provider.ollama` (`@ai-sdk/openai-compatible` at `http://127.0.0.1:11434/v1`) and pins explicit `model` keys on all 4 built-in agents (`build`, `plan`, `general`, `explore`) so `@explore` and `@general` never silently inherit `Pro` from `architect-orchestrator`. Shipped defaults use the `cloud` profile; `.opencode/scripts/factory-mode.mjs` toggles cleanly between `hybrid` and `cloud`.
+`default_agent` is `architect-orchestrator`. No top-level `model` is set. `opencode.json` pins explicit Cloud `model` keys on all 4 built-in agents (`build`, `plan`, `general`, `explore`) so `@explore` and `@general` stay on `Cloud Flash` and never silently inherit `Pro` from `architect-orchestrator`. Zero local model providers are configured. `.opencode/scripts/factory-mode.mjs` manages Cloud model overrides (`--pro`, `--flash`) and local Git stealth exclusions (`git-hide` / `git-unhide`).
 
 ### 3.0 Shared denies (exact resources in `opencode.json`)
 
@@ -196,24 +196,24 @@ Each custom agent also repeats the secret **read** deny list in its own frontmat
 | **`secops-auditor`** | `subagent` | `edit *` deny, then allow `SECURITY_EVIDENCE_MATRIX.md` and `artifacts/secops-reports/*`. Later denies: `.opencode/*`, `opencode.json`, `AGENTS.md`, `*.env*`. | `shell *` allow. No scanner allowlist is pinned in the agent file or in `opencode.json`. `release.md` asks for `pnpm audit`, `cargo audit`, and the 7-day cooldown check. Rule `02` section I2 names Gitleaks and Trivy as supply-chain controls, not as permission resources. | `subagent` deny, `question` deny. Web tools stay at the base allow. Loads `deep-security-hunting` and `clean-hexagonal-enforcer` from the prompt, not from a permission rule. |
 | **Built-in `plan`** | `primary` (Tab) | This package adds no edit rules. Shipped plan policy denies project edits except files under `~/.opencode/plan`. | Shipped shell rules, minus global permission denies and policy hard-denies. | Pinned to `Pro`. Cannot launch `worker-executor` (global deny, not overridden). Shipped policy allows questions. |
 | **Built-in `build`** | `primary` (Tab) | Escape hatch for ordinary project files, including tests and `README.md`. This package only adds edit allows for `*.env.example` and `*.env.template`. Still cannot edit `.opencode/*`, `opencode.json`, `AGENTS.md`, or the secret patterns (global permission + policy). | Shipped shell allow, minus global permission denies and policy hard-denies. | Pinned to `Cloud Flash`. Cannot launch `worker-executor`. Can still launch other subagents. Shipped policy allows questions. |
-| **Built-in `general`** | `subagent` | This package: `edit *` deny. | This package: `shell *` deny. | Adaptive (`ollama/mimo-v2.6:latest` in `hybrid`, `Cloud Flash` in `cloud`). Shipped policy denies questions and launching subagents. Global `worker-executor` deny also applies. |
-| **Built-in `explore`** | `subagent` | This package: `edit *` deny (also denied by the shipped explore policy). | This package: `shell *` deny. That overrides the shipped explore policy, which otherwise allows shell. | Adaptive (`ollama/mimo-v2.6:latest` in `hybrid`, `Cloud Flash` in `cloud`). Shipped explore denies every action except shell, read, glob, grep, webfetch, websearch, and `external_directory`. This package removes shell. Question and subagent stay denied. |
+| **Built-in `general`** | `subagent` | This package: `edit *` deny. | This package: `shell *` deny. | Pinned to `Cloud Flash`. Shipped policy denies questions and launching subagents. Global `worker-executor` deny also applies. |
+| **Built-in `explore`** | `subagent` | This package: `edit *` deny (also denied by the shipped explore policy). | This package: `shell *` deny. That overrides the shipped explore policy, which otherwise allows shell. | Pinned to `Cloud Flash`. Shipped explore denies every action except shell, read, glob, grep, webfetch, websearch, and `external_directory`. This package removes shell. Question and subagent stay denied. |
 
 QA permission allowlist, which `worker-executor` denies as a matching set: `*.test.ts`, `*.test.tsx`, `*.test.js`, `*.test.jsx`, `*.spec.ts`, `*.spec.tsx`, `*.spec.js`, `*.spec.jsx`, `*_test.go`, `*_test.py`, `*_test.dart`, `*_test.exs`, `*_test.rs`, `*Test.kt`, `*Tests.kt`, `*Test.java`, `*Tests.java`, `*Tests.swift`, `test_*.py`, `*/test_*.py`, `conftest.py`, `*/conftest.py`, `tests/*`, `*/tests/*`, `__tests__/*`, `*/__tests__/*`, `e2e/*`, `*/e2e/*`, `src/test/*`, `*/src/test/*`, `src/androidTest/*`, `*/src/androidTest/*`, `*Tests/*`, `*UITests/*`, `vitest.config.*`, `*/vitest.config.*`, `playwright.config.*`, `*/playwright.config.*`, `jest.config.*`, `*/jest.config.*`, `jest.setup.*`, `*/jest.setup.*`, `__snapshots__/*`, `*/__snapshots__/*`, `*.snap`, `fixtures/*`, `*/fixtures/*`.
 
 `build` and `plan` are not inside the Single-Writer flow. Switching to `build` with `Tab` is an explicit escape hatch. It does not lift policy denies on factory governance files or secrets.
 
-### 3.2 The Three Ledgers, Scripted Git/QA Engine (`factory-gate.mjs`) & Dual-Mode Switcher (`factory-mode.mjs`)
+### 3.2 The Three Ledgers, Scripted Git/QA Engine (`factory-gate.mjs`) & Cloud Profile Manager (`factory-mode.mjs`)
 
 To eliminate redundant token billing and parent context bloat while keeping 100% of quality and security gates, `AGENTS.md` and `architect-orchestrator.md` enforce **Three Ledgers** backed by `.opencode/scripts/factory-gate.mjs` (6 subcommands) and `.opencode/scripts/factory-mode.mjs`:
 
 1. **The Context Ledger (Pointer-Only IPC & Impact Scoping):**
-   - `node .opencode/scripts/factory-gate.mjs map` generates `.orchestrator/REPO_MAP.md` from workspace manifests and checks whether any active agent is pinned to `ollama/*` while Ollama is offline (`runtimeWarning: HYBRID_OLLAMA_OFFLINE`).
-   - `node .opencode/scripts/factory-gate.mjs impact <files-or-terms...>` locates impacted source and test files (`<= 15` each) without scanning unrelated directories—using batched `/api/embed` with local `embeddinggemma-2:latest` (cached in `.orchestrator/state/semantic-index.json` across bounded monorepo candidates) in `hybrid` mode and falling back seamlessly in `<= 800ms` to deterministic lexical + import-graph scoring in `cloud` mode or when Ollama is unreachable.
+   - `node .opencode/scripts/factory-gate.mjs map` generates `.orchestrator/REPO_MAP.md` from workspace manifests.
+   - `node .opencode/scripts/factory-gate.mjs impact <files-or-terms...>` locates impacted source and test files (`<= 15` each) deterministically in `0` tokens using lexical + import-graph scoring (zero local model dependency).
    - `architect-orchestrator` dispatches subagents with a **Compact Task Card (`<= 10 lines`)** pointing to `.orchestrator/REPO_MAP.md` and target files on disk—never pasting policies, plans, or proposals into prompts.
    - Subagents write full proposals/reports to disk (`.orchestrator/proposals/<prefix>-*.md` or `artifacts/*`) and return a **Strict Receipt (`<= 8 lines`)** (`CONFIDENCE`, `ARTIFACT`, `OWNED_PATHS`, `CONTRACTS_CHANGED`, `CONFLICTS`, `OPEN_QUESTIONS`).
-2. **The Decision Ledger (Dual-Mode Switching, Team Stealth Exclude, Mechanical Floor, Model Ceiling):**
-   - `node .opencode/scripts/factory-mode.mjs <auto|hybrid|cloud|status|git-hide|git-unhide>` switches adaptive agents (`@explore`, `@general`) and semantic mode between Home `Ollama` (`hybrid`) and Away-from-Home `Cloud` (`cloud`) using `.opencode/profiles.json` and persists `.orchestrator/state/mode-state.json`, and supports `--hide-git` / `git-hide` (with optional `--keep-docs`) to exclude all factory and generated artifacts locally via `.git/info/exclude`.
+2. **The Decision Ledger (Cloud Profile Management, Team Stealth Exclude, Mechanical Floor, Model Ceiling):**
+   - `node .opencode/scripts/factory-mode.mjs <cloud|status|git-hide|git-unhide>` applies 100% Cloud models (`Pro` / `Cloud Flash`) from `.opencode/profiles.json` across all built-in and factory agents, persists `.orchestrator/state/mode-state.json`, and supports `--hide-git` / `git-hide` (with optional `--keep-docs`) to exclude all factory and generated artifacts locally via `.git/info/exclude`.
    - `node .opencode/scripts/factory-gate.mjs route <files...>` computes the mandatory **Risk-Tier Floor (`Tier 0–4`)**, **`SPECIALISTS:`**, `secopsRequired`, `warRoomRequired`, and `seoRegressionCheck`. Pure UI presentation paths (`components/`, `views/`, `screens/`, `pages/`, `widgets/`, `layouts/`, `ui/`) without backend/IPC folders or hard security/ledger symbols do not falsely escalate to `Tier 3` on display words like `balance` or `tax`; ordinary public render paths raise `seoRegressionCheck: true` without invoking a specialist, while SEO metadata/routing controls invoke `mcp-seo-geo-agent` and `mcp/`/`webmcp/` surfaces escalate to `Tier 3 + secops`.
    - **Direct-to-Plan (`SPECIALISTS: NONE`):** In `Tier 0–1`, and in `Tier 2` when the script returns `"SPECIALISTS": "NONE"` (`directPlanAllowed: true`), `architect-orchestrator` (`Pro`) authors `.orchestrator/plans/<name>.md` directly and invokes `worker-executor`.
    - **Parallel Round 1 & Conditional Round 2:** When `SPECIALISTS` is non-empty, specialists run in parallel in the main workspace using deterministic prefixes (`a3-`, `a6-`, `a5-`, `mcp-`, `a10-`). Round 2 is forbidden when all receipts return `CONFIDENCE: APPROVED` and `CONFLICTS: NONE`; it runs only for conflicting/disputing specialists (reusing `sessionID`).
@@ -460,56 +460,45 @@ flowchart LR
 
 ---
 
-## 6. Dual-Mode Model Tier Matrix (`CLOUD` Default vs. `HYBRID` Home Ollama)
+## 6. Cloud Model Tier Matrix (100% Cloud — Zero Local Models)
 
-The factory separates **reasoning-critical agents** (always kept on Cloud `Pro` / `Cloud Flash` to guarantee zero accuracy drop) from **adaptive helper agents** (`@explore`, `@general`) and **semantic impact indexing** (`embeddinggemma-2:latest`), which switch cleanly between `HYBRID` (at home with a local GPU like RTX 4070) and `CLOUD` (away from home, default shipped state) via `.opencode/profiles.json` and `.opencode/scripts/factory-mode.mjs`:
+Every factory and built-in agent runs strictly on Cloud `Pro` or `Cloud Flash` tiers configured via `.opencode/profiles.json` and `.opencode/scripts/factory-mode.mjs` (with zero local model involvement at any step):
 
-| Agent / Built-In | `CLOUD` Mode (Shipped Default / Away) | `HYBRID` Mode (Home `Ollama` + Cloud) | Role & Accuracy Rationale |
-| :--- | :--- | :--- | :--- |
-| **`architect-orchestrator.md`** | `xiaomi-token-plan-ams/mimo-v2.6-pro` | `xiaomi-token-plan-ams/mimo-v2.6-pro` | Central brain (`Pro`): stack negotiation, dispute resolution, and `.orchestrator/plans/<name>.md`. |
-| **`war-room-council.md`** | `xiaomi-token-plan-ams/mimo-v2.6-pro` | `xiaomi-token-plan-ams/mimo-v2.6-pro` | 5-persona adversarial debate (`Pro`) to expose fatal architectural flaws before locking. |
-| **`core-backend-fintech.md`** | `xiaomi-token-plan-ams/mimo-v2.6-pro` | `xiaomi-token-plan-ams/mimo-v2.6-pro` | Distributed concurrency locks, fencing tokens, `BullMQ`, and `BigInt` Double-Entry ledgers (`Pro`). |
-| **`secops-auditor.md`** | `xiaomi-token-plan-ams/mimo-v2.6-pro` | `xiaomi-token-plan-ams/mimo-v2.6-pro` | Multi-file AppSec hunting (`IDOR`, `IPC Escape`, `RLS`, `Clean Code`) with zero false positives (`Pro`). |
-| **`worker-executor.md`** | `xiaomi-token-plan-ams/mimo-v2.6-flash` | `xiaomi-token-plan-ams/mimo-v2.6-flash` | Single-writer production executor (`Cloud Flash`): reliable tool calling + static preflight. |
-| **`qa-test-assurance.md`** | `xiaomi-token-plan-ams/mimo-v2.6-flash` | `xiaomi-token-plan-ams/mimo-v2.6-flash` | Writes risk-tiered tests (`Cloud Flash`); execution/fingerprinting/summaries offloaded to `factory-gate.mjs qa-run`. |
-| **`polyglot-data-architect.md`** | `xiaomi-token-plan-ams/mimo-v2.6-flash` | `xiaomi-token-plan-ams/mimo-v2.6-flash` | Designs `Zod`/`TypeBox` contracts, `PostgreSQL` RLS schemas, `Redis` patterns, and migrations. |
-| **`cross-platform-ui.md`** | `xiaomi-token-plan-ams/mimo-v2.6-flash` | `xiaomi-token-plan-ams/mimo-v2.6-flash` | Designs 5-platform UI components, `WCAG 2.2 AA`, `RTL`, and `ui-craft-and-anti-slop`. |
-| **`devops-k8s-cloudflare-sre.md`** | `xiaomi-token-plan-ams/mimo-v2.6-flash` | `xiaomi-token-plan-ams/mimo-v2.6-flash` | Produces `Dockerfile`, `Kubernetes/Helm`, `OpenTelemetry`, and Multi-OS `GitHub Actions` specs. |
-| **`mcp-seo-geo-agent.md`** | `xiaomi-token-plan-ams/mimo-v2.6-flash` | `xiaomi-token-plan-ams/mimo-v2.6-flash` | Technical SEO, GEO, ASO, and MCP/WebMCP contract design (`Cloud Flash`; MCP auth verified by `secops-auditor` on `Pro`). |
-| **Built-In `plan`** (`opencode.json`) | `xiaomi-token-plan-ams/mimo-v2.6-pro` | `xiaomi-token-plan-ams/mimo-v2.6-pro` | Read-only architectural exploration (`Tab`). |
-| **Built-In `build`** (`opencode.json`) | `xiaomi-token-plan-ams/mimo-v2.6-flash` | `xiaomi-token-plan-ams/mimo-v2.6-flash` | Escape-hatch direct editor (`Tab`). |
-| **Built-In `@general`** (`opencode.json`) | `xiaomi-token-plan-ams/mimo-v2.6-flash` | **`ollama/mimo-v2.6:latest`** *(Local)* | Read-only background research (`edit`/`shell` denied); explicitly pinned to avoid `Pro` inheritance. |
-| **Built-In `@explore`** (`opencode.json`) | `xiaomi-token-plan-ams/mimo-v2.6-flash` | **`ollama/mimo-v2.6:latest`** *(Local)* | Read-only codebase search (`edit`/`shell` denied); explicitly pinned to avoid `Pro` inheritance. |
-| **`factory-gate.mjs impact`** | Lexical + Import-Graph | **`embeddinggemma-2:latest`** *(Local)* | Zero-cloud-token file & test impact scoping with automatic lexical fallback if Ollama is offline. |
-
-### Recommended Local Ollama Tuning (12 GB VRAM e.g. RTX 4070)
-When running `HYBRID` mode at home, set these environment variables for Ollama so `mimo-v2.6:latest` (`~6.6 GB`) and `embeddinggemma-2:latest` (`~1.3 GB`) stay co-resident in VRAM with fast KV cache and zero disk swapping:
-
-```powershell
-$env:OLLAMA_FLASH_ATTENTION="1"
-$env:OLLAMA_KV_CACHE_TYPE="q8_0"
-$env:OLLAMA_MAX_LOADED_MODELS="2"
-$env:OLLAMA_NUM_PARALLEL="1"
-```
+| Agent / Built-In | Cloud Model (Pinned) | Role & Accuracy Rationale |
+| :--- | :--- | :--- |
+| **`architect-orchestrator.md`** | `xiaomi-token-plan-ams/mimo-v2.6-pro` | Central brain (`Pro`): stack negotiation, dispute resolution, and `.orchestrator/plans/<name>.md`. |
+| **`war-room-council.md`** | `xiaomi-token-plan-ams/mimo-v2.6-pro` | 5-persona adversarial debate (`Pro`) to expose fatal architectural flaws before locking. |
+| **`core-backend-fintech.md`** | `xiaomi-token-plan-ams/mimo-v2.6-pro` | Distributed concurrency locks, fencing tokens, `BullMQ`, and `BigInt` Double-Entry ledgers (`Pro`). |
+| **`secops-auditor.md`** | `xiaomi-token-plan-ams/mimo-v2.6-pro` | Multi-file AppSec hunting (`IDOR`, `IPC Escape`, `RLS`, `Clean Code`) with zero false positives (`Pro`). |
+| **`worker-executor.md`** | `xiaomi-token-plan-ams/mimo-v2.6-flash` | Single-writer production executor (`Cloud Flash`): reliable tool calling + static preflight. |
+| **`qa-test-assurance.md`** | `xiaomi-token-plan-ams/mimo-v2.6-flash` | Writes risk-tiered tests (`Cloud Flash`); execution/fingerprinting/summaries offloaded to `factory-gate.mjs qa-run`. |
+| **`polyglot-data-architect.md`** | `xiaomi-token-plan-ams/mimo-v2.6-flash` | Designs `Zod`/`TypeBox` contracts, `PostgreSQL` RLS schemas, `Redis` patterns, and migrations. |
+| **`cross-platform-ui.md`** | `xiaomi-token-plan-ams/mimo-v2.6-flash` | Designs 5-platform UI components, `WCAG 2.2 AA`, `RTL`, and `ui-craft-and-anti-slop`. |
+| **`devops-k8s-cloudflare-sre.md`** | `xiaomi-token-plan-ams/mimo-v2.6-flash` | Produces `Dockerfile`, `Kubernetes/Helm`, `OpenTelemetry`, and Multi-OS `GitHub Actions` specs. |
+| **`mcp-seo-geo-agent.md`** | `xiaomi-token-plan-ams/mimo-v2.6-flash` | Technical SEO, GEO, ASO, and MCP/WebMCP contract design (`Cloud Flash`; MCP auth verified by `secops-auditor` on `Pro`). |
+| **Built-In `plan`** (`opencode.json`) | `xiaomi-token-plan-ams/mimo-v2.6-pro` | Read-only architectural exploration (`Tab`). |
+| **Built-In `build`** (`opencode.json`) | `xiaomi-token-plan-ams/mimo-v2.6-flash` | Escape-hatch direct editor (`Tab`). |
+| **Built-In `@general`** (`opencode.json`) | `xiaomi-token-plan-ams/mimo-v2.6-flash` | Read-only background research (`edit`/`shell` denied); explicitly pinned to `Cloud Flash` to avoid `Pro` inheritance. |
+| **Built-In `@explore`** (`opencode.json`) | `xiaomi-token-plan-ams/mimo-v2.6-flash` | Read-only codebase search (`edit`/`shell` denied); explicitly pinned to `Cloud Flash` to avoid `Pro` inheritance. |
+| **`factory-gate.mjs impact`** | Lexical + Import-Graph (`0` tokens) | Deterministic file & test impact scoping with zero model dependency. |
 
 ---
 
 ## 7. How to Use: Cheat-Sheet & Daily Commands
 
 ### Starting OpenCode in Your Target Project
-Once `opencode.json`, `AGENTS.md`, and `.opencode/` are in your project root, run the auto-switcher before launching OpenCode so it picks `hybrid` automatically at home (when Ollama is running) or `cloud` (`mimo-v2.6-flash`) when you are away (add `--hide-git` on team repos to keep all factory and generated files out of `git status` via `.git/info/exclude`):
+Once `opencode.json`, `AGENTS.md`, and `.opencode/` are in your project root, run the setup command (add `--hide-git` on team repos to keep all factory and generated files out of `git status` via `.git/info/exclude`) and launch OpenCode:
 
 ```bash
-node .opencode/scripts/factory-mode.mjs auto --hide-git
+node .opencode/scripts/factory-mode.mjs cloud --hide-git
 opencode
 ```
 
-Manual mode & stealth Git commands (anytime):
+Profile & stealth Git commands (anytime):
 
 ```bash
-node .opencode/scripts/factory-mode.mjs status      # Inspect active profile, models, Ollama, and .git/info/exclude state
-node .opencode/scripts/factory-mode.mjs cloud       # Force 100% Cloud mode (optional: --flash <provider/model>)
-node .opencode/scripts/factory-mode.mjs hybrid      # Force Home Hybrid mode (optional: --local ollama/<tag>)
+node .opencode/scripts/factory-mode.mjs status      # Inspect active Cloud models and .git/info/exclude state
+node .opencode/scripts/factory-mode.mjs cloud       # Apply/sync Cloud models (optional: --pro <provider/model> --flash <provider/model>)
 node .opencode/scripts/factory-mode.mjs git-hide    # Hide factory + generated files locally via .git/info/exclude (add --keep-docs to keep docs visible)
 node .opencode/scripts/factory-mode.mjs git-unhide  # Remove the managed block from .git/info/exclude
 ```
