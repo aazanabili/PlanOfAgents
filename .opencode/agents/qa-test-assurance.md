@@ -250,6 +250,48 @@ permissions:
     resource: "rm -rf ~*"
     effect: deny
   - action: shell
+    resource: "rm -rf .git*"
+    effect: deny
+  - action: shell
+    resource: "Remove-Item *.git*"
+    effect: deny
+  - action: shell
+    resource: "Remove-Item C:\\* -Recurse*"
+    effect: deny
+  - action: shell
+    resource: "Remove-Item ~* -Recurse*"
+    effect: deny
+  - action: shell
+    resource: "cat .env"
+    effect: deny
+  - action: shell
+    resource: "cat */.env"
+    effect: deny
+  - action: shell
+    resource: "cat *.env.local*"
+    effect: deny
+  - action: shell
+    resource: "cat *.env.prod*"
+    effect: deny
+  - action: shell
+    resource: "Get-Content .env"
+    effect: deny
+  - action: shell
+    resource: "Get-Content */.env"
+    effect: deny
+  - action: shell
+    resource: "Get-Content *\\.env"
+    effect: deny
+  - action: shell
+    resource: "Get-Content *.env.local*"
+    effect: deny
+  - action: shell
+    resource: "Get-Content *.env.prod*"
+    effect: deny
+  - action: shell
+    resource: "type .env"
+    effect: deny
+  - action: shell
     resource: "git commit*"
     effect: ask
   - action: shell

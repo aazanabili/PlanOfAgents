@@ -121,6 +121,48 @@ permissions:
     resource: "rm -rf ~*"
     effect: deny
   - action: shell
+    resource: "rm -rf .git*"
+    effect: deny
+  - action: shell
+    resource: "Remove-Item *.git*"
+    effect: deny
+  - action: shell
+    resource: "Remove-Item C:\\* -Recurse*"
+    effect: deny
+  - action: shell
+    resource: "Remove-Item ~* -Recurse*"
+    effect: deny
+  - action: shell
+    resource: "cat .env"
+    effect: deny
+  - action: shell
+    resource: "cat */.env"
+    effect: deny
+  - action: shell
+    resource: "cat *.env.local*"
+    effect: deny
+  - action: shell
+    resource: "cat *.env.prod*"
+    effect: deny
+  - action: shell
+    resource: "Get-Content .env"
+    effect: deny
+  - action: shell
+    resource: "Get-Content */.env"
+    effect: deny
+  - action: shell
+    resource: "Get-Content *\\.env"
+    effect: deny
+  - action: shell
+    resource: "Get-Content *.env.local*"
+    effect: deny
+  - action: shell
+    resource: "Get-Content *.env.prod*"
+    effect: deny
+  - action: shell
+    resource: "type .env"
+    effect: deny
+  - action: shell
     resource: "git stash drop*"
     effect: deny
   - action: shell
@@ -211,7 +253,7 @@ Execute every task using the Three Ledgers defined in `AGENTS.md` §1:
      - *Compile / Type / Lint error:* Dispatch `worker-executor` directly with the compiler output.
      - *Test failure:* Pass `qa-test-assurance` failure evidence directly to `worker-executor`.
      - *Security vulnerability:* Pass `secops-auditor` finding to the owning specialist once (only if a design change is required), update the plan, then dispatch `worker-executor`. Never re-open `war-room-council` for build or code defects.
-   - Mark completed phases `[x]` in `.orchestrator/plans/<name>.md`, clean consumed `.orchestrator/proposals/*` drafts, and conclude with the **5-bullet Strict Final Report**.
+   - Mark completed phases `[x]` in `.orchestrator/plans/<name>.md`, clean consumed `.orchestrator/proposals/*` drafts, run `node .opencode/scripts/factory-gate.mjs final-check --tier <N>` (proving clean diff hygiene and non-stale QA fingerprint parity), and conclude with the **5-bullet Strict Final Report**.
 
 ---
 

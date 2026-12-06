@@ -13,6 +13,7 @@
  *   node .opencode/scripts/factory-gate.mjs map [--dir <path>]
  *   node .opencode/scripts/factory-gate.mjs impact <file-or-term...> [--dir <path>]
  *   node .opencode/scripts/factory-gate.mjs qa-run --task <id> --cmd "<cmd>" [--tier <0-4>] [--timeout <sec>] [--run-id <id>] [--allow-zero-tests] [--dir <path>]
+ *   node .opencode/scripts/factory-gate.mjs final-check [--tier <0-4>] [--task <id>] [--allow-no-qa] [--dir <path>]
  */
 
 import { execFileSync, spawnSync } from "node:child_process";
@@ -557,19 +558,27 @@ function scanFileAddedLines(cwd, relPath, addedEntries, fullContent = null) {
   const LIVE_SECRET_PATTERNS = [
     { name: "PRIVATE_KEY_HEADER", re: /-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP )?PRIVATE KEY-----/, skipMd: true },
     { name: "STRIPE_LIVE_SECRET", re: /\bsk_live_[0-9a-zA-Z]{24,}\b/, skipMd: false },
+    { name: "AI_PROVIDER_SECRET_KEY", re: /\b(?:sk-proj-[0-9A-Za-z_-]{20,}|sk-ant-api\d{2}-[0-9A-Za-z_-]{20,})\b/, skipMd: false },
+    { name: "GOOGLE_API_KEY", re: /\bAIza[0-9A-Za-z_-]{35}\b/, skipMd: false },
     { name: "AWS_ACCESS_KEY_ID", re: /\bAKIA[0-9A-Z]{16}\b/, skipMd: false },
     { name: "GITHUB_PAT", re: /\b(?:ghp_[0-9a-zA-Z]{36}|github_pat_[0-9a-zA-Z_]{50,})\b/, skipMd: false },
     { name: "GITLAB_PAT", re: /\bglpat-[0-9a-zA-Z_-]{20,}\b/, skipMd: false },
     { name: "SLACK_TOKEN", re: /\bxox[baprs]-[0-9A-Za-z-]{24,}\b/, skipMd: false },
+    {
+      name: "DB_CONNECTION_PASSWORD",
+      re: /\b(?:postgres(?:ql)?|mysql|mariadb|mongodb(?:\+srv)?|redis|rediss):\/\/(?!\$\{|<)[^/\s:@'"`]+:(?!\$\{|<|(?:password|pass|postgres|root|secret|changeme|example)\b)[^@\s'"`]{6,}@(?!(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\]|example\.com|db|postgres|redis|mysql|mongo|mariadb)\b)[a-z0-9.-]+\.[a-z]{2,}/i,
+      skipMd: true,
+    },
   ];
 
   const LAZY_OMISSION_RE =
     /^\s*(?:\/\/|#|\/\*+|\*)\s*(?:\.\.\.|…)\s*(?:rest of|existing|remaining|unchanged|omitted)\s+(?:code|implementation|file|methods?|functions?|lines|imports|logic|fields|props|handlers?|routes?)\b/i;
+  const BLANKET_TS_NOCHECK_RE = /^\s*(?:\/\/+|\/\*+)\s*@ts-nocheck\b/;
   const TEST_FOCUS_RE = /\b(?:describe|it|test|context)\.only\s*\(|^\s*(?:fit|fdescribe)\s*\(/;
   const TEST_TAUTOLOGY_RE =
     /\bexpect\s*\(\s*(true|false|1|0|null|undefined)\s*\)\s*\.to(?:Be|StrictEqual|Equal)\s*\(\s*\1\s*\)|^\s*assert\s+True\s*(?:#.*)?$/;
   const LINT_SUPPRESS_RE =
-    /(?:\/\/|\/\*+|\*|#)\s*(?:@ts-ignore\b|@ts-nocheck\b|eslint-disable\b|biome-ignore\b|type:\s*ignore\b|noqa\b|nosec\b)|#\[allow\(/;
+    /(?:\/\/|\/\*+|\*|#)\s*(?:@ts-ignore\b|eslint-disable\b|biome-ignore\b|type:\s*ignore\b|noqa\b|nosec\b)|#\[allow\(/;
   const UNSAFE_ANY_RE = /\bas\s+any\b|:\s*any\b/;
   const PROD_STUB_RE =
     /(?:throw\s+new\s+Error\s*\(\s*["'`]not\s+implemented|todo!\s*\(|unimplemented!\s*\(|process\.env\.NODE_ENV\s*===\s*["'`]test["'`]|catch\s*(?:\([^)]*\))?\s*\{\s*\})/i;
@@ -614,6 +623,14 @@ function scanFileAddedLines(cwd, relPath, addedEntries, fullContent = null) {
           file: norm,
           line,
           detail: "Lazy code-omission placeholder comment detected in production source.",
+        });
+      }
+      if (BLANKET_TS_NOCHECK_RE.test(text)) {
+        blockingIssues.push({
+          rule: "BLANKET_TS_NOCHECK",
+          file: norm,
+          line,
+          detail: "File-wide @ts-nocheck is forbidden in production source; fix the underlying types.",
         });
       }
       if (LINT_SUPPRESS_RE.test(text) || UNSAFE_ANY_RE.test(text)) {
@@ -975,6 +992,9 @@ function cmdVerify(cwd, agentArg, id, verifyOpts = {}) {
 
   const zeroChangesWarning =
     agents.includes("worker-executor") && delta.length === 0 ? "ZERO_FILE_CHANGES_DETECTED" : null;
+  const modifiedDepManifests = delta.filter((f) =>
+    /(^|\/)(package\.json|pyproject\.toml|cargo\.toml|go\.mod)$/i.test(f)
+  );
 
   console.log(
     JSON.stringify({
@@ -984,6 +1004,14 @@ function cmdVerify(cwd, agentArg, id, verifyOpts = {}) {
       delta,
       ...(cumulativePatchFiles ? { cumulativePatchFiles } : {}),
       ...(zeroChangesWarning ? { warning: zeroChangesWarning } : {}),
+      ...(modifiedDepManifests.length > 0
+        ? {
+          dependencyCheckRequired: true,
+          modifiedDepManifests,
+          dependencyHint:
+            "Dependency manifest modified — run `node .opencode/scripts/factory-gate.mjs check-deps` to verify 7-day cooldown and registry existence.",
+        }
+        : {}),
       ...(outOfPlanFiles.length > 0 ? { planFile: manifestPlanChecked, outOfPlanFiles } : {}),
       ...(hygiene.warnings.length > 0 ? { hygieneWarnings: hygiene.warnings } : {}),
       violations: [],
@@ -1575,7 +1603,7 @@ function isQaFingerprintExcluded(filePath) {
   if (
     norm.startsWith("artifacts/qa-reports/") ||
     norm.startsWith("artifacts/secops-reports/") ||
-    norm.startsWith(".orchestrator/state/") ||
+    norm.startsWith(".orchestrator/") ||
     norm === "SECURITY_EVIDENCE_MATRIX.md"
   ) {
     return true;
@@ -2232,7 +2260,7 @@ function parsePkgArg(spec) {
   if (!raw) return null;
   let ecosystem = "npm";
   let rest = raw;
-  const ecoMatch = raw.match(/^(npm|pypi|cargo):(.+)$/i);
+  const ecoMatch = raw.match(/^(npm|pypi|cargo|go):(.+)$/i);
   if (ecoMatch) {
     ecosystem = ecoMatch[1].toLowerCase();
     rest = ecoMatch[2];
@@ -2242,7 +2270,12 @@ function parsePkgArg(spec) {
   const atIdx = rest.lastIndexOf("@");
   if (atIdx > 0) {
     name = rest.slice(0, atIdx);
-    version = cleanSemverSpec(rest.slice(atIdx + 1)) || "latest";
+    const rawVer = rest.slice(atIdx + 1).trim();
+    if (ecosystem === "go" && rawVer && rawVer !== "latest") {
+      version = rawVer.startsWith("v") ? rawVer : `v${rawVer}`;
+    } else {
+      version = cleanSemverSpec(rawVer) || "latest";
+    }
   }
   return { ecosystem, name, version, source: "cli" };
 }
@@ -2257,7 +2290,10 @@ function collectChangedDepsFromGit(cwd) {
   const deps = [];
   const seen = new Set();
   const pushDep = (ecosystem, name, rawVer, file) => {
-    const ver = cleanSemverSpec(rawVer);
+    const ver =
+      ecosystem === "go"
+        ? String(rawVer || "").trim()
+        : cleanSemverSpec(rawVer);
     if (!ver || !name) return;
     const key = `${ecosystem}:${name}@${ver}`;
     if (seen.has(key)) return;
@@ -2269,7 +2305,7 @@ function collectChangedDepsFromGit(cwd) {
     const abs = join(cwd, f);
     if (!existsSync(abs)) continue;
     const lower = f.toLowerCase();
-    if (!/(^|\/)(package\.json|pyproject\.toml|cargo\.toml)$/.test(lower)) continue;
+    if (!/(^|\/)(package\.json|pyproject\.toml|cargo\.toml|go\.mod)$/.test(lower)) continue;
 
     let addedLines = [];
     if (f in state.untrackedHashes) {
@@ -2313,6 +2349,19 @@ function collectChangedDepsFromGit(cwd) {
         const pep621 = line.match(/^\s*"([A-Za-z0-9_.-]+)(?:\[[^\]]+\])?\s*(?:==|>=|~=|\^)\s*([0-9][^";\s]*)"/);
         if (pep621) {
           pushDep("pypi", pep621[1], pep621[2], f);
+        }
+      }
+    } else if (lower.endsWith("go.mod")) {
+      for (const line of addedLines) {
+        if (line.includes("=>") || /^\s*(?:module|go|toolchain|replace|exclude|retract)\b/.test(line)) {
+          continue;
+        }
+        const cleaned = line.replace(/^\s*require\s+/, "");
+        const goMod = cleaned.match(
+          /^\s*([A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)+)\s+(v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+incompatible)?)\b/
+        );
+        if (goMod && !/\/\/\s*indirect\b/.test(line)) {
+          pushDep("go", goMod[1], goMod[2], f);
         }
       }
     }
@@ -2428,6 +2477,36 @@ async function verifySingleDepRegistry(dep) {
     };
   }
 
+  if (dep.ecosystem === "go") {
+    const escapedMod = dep.name.replace(/[A-Z]/g, (ch) => `!${ch.toLowerCase()}`);
+    const goVer =
+      dep.version === "latest"
+        ? null
+        : dep.version.startsWith("v")
+          ? dep.version
+          : `v${dep.version}`;
+    const url = goVer
+      ? `https://proxy.golang.org/${escapedMod}/@v/${encodeURIComponent(goVer)}.info`
+      : `https://proxy.golang.org/${escapedMod}/@latest`;
+    const res = await fetchJsonWithTimeout(url);
+    if (res.notFound || res.networkError === "HTTP_410") return { ...dep, verdict: "PHANTOM_NOT_FOUND" };
+    if (res.networkError) return { ...dep, verdict: "OFFLINE", error: res.networkError };
+
+    const pubIso = res.data?.Time || null;
+    const resolvedVer = res.data?.Version || goVer;
+    if (!pubIso) {
+      return { ...dep, resolvedVersion: resolvedVer || null, verdict: "VERSION_NOT_FOUND" };
+    }
+    const ageDays = Number(((nowMs - Date.parse(pubIso)) / 86400000).toFixed(2));
+    return {
+      ...dep,
+      resolvedVersion: resolvedVer,
+      publishedAt: pubIso,
+      ageDays,
+      verdict: ageDays >= COOLDOWN_DAYS ? "PASS" : "COOLDOWN_VIOLATION",
+    };
+  }
+
   return { ...dep, verdict: "UNSUPPORTED_ECOSYSTEM" };
 }
 
@@ -2528,6 +2607,122 @@ async function cmdCheckDeps(cwd, opts) {
   );
 }
 
+function findLatestQaReport(cwd, taskFilter = null) {
+  const qaRoot = join(cwd, "artifacts", "qa-reports");
+  if (!existsSync(qaRoot)) return null;
+  const sanitizedFilter = taskFilter ? sanitizeSegment(taskFilter) : null;
+  const candidates = [];
+
+  try {
+    for (const taskEntry of readdirSync(qaRoot, { withFileTypes: true })) {
+      if (!taskEntry.isDirectory()) continue;
+      if (sanitizedFilter && taskEntry.name !== sanitizedFilter) continue;
+      const taskDir = join(qaRoot, taskEntry.name);
+      for (const runEntry of readdirSync(taskDir, { withFileTypes: true })) {
+        if (!runEntry.isDirectory()) continue;
+        const reportAbs = join(taskDir, runEntry.name, "report.json");
+        if (!existsSync(reportAbs)) continue;
+        try {
+          const st = statSync(reportAbs);
+          const parsed = JSON.parse(readFileSync(reportAbs, "utf8"));
+          const completedMs = parsed?.completed_at ? Date.parse(parsed.completed_at) : NaN;
+          candidates.push({
+            relPath: toPosix(join("artifacts", "qa-reports", taskEntry.name, runEntry.name, "report.json")),
+            sortMs: Number.isFinite(completedMs) ? completedMs : st.mtimeMs,
+            report: parsed,
+          });
+        } catch { /* skip malformed report */ }
+      }
+    }
+  } catch {
+    return null;
+  }
+
+  if (candidates.length === 0) return null;
+  candidates.sort((a, b) => b.sortMs - a.sortMs || b.relPath.localeCompare(a.relPath));
+  return candidates[0];
+}
+
+function cmdFinalCheck(cwd, opts = {}) {
+  const tierNum = Math.min(4, Math.max(0, Number.isFinite(Number(opts.tier)) ? Number(opts.tier) : 2));
+  const state = getTreeState(cwd, "final-check");
+  const diffBase = state.head === "UNBORN_HEAD" ? EMPTY_TREE_HASH : "HEAD";
+  const changedFiles = Array.from(
+    new Set([...Object.keys(state.trackedDiffHashes), ...Object.keys(state.untrackedHashes)])
+  ).sort();
+
+  // 1. Diff hygiene scan across all dirty/untracked files
+  const hygiene = scanDeltaHygiene(cwd, changedFiles, state, diffBase);
+  if (hygiene.blockingIssues.length > 0) {
+    failClosed("DIFF_HYGIENE_VIOLATION", {
+      scannedFilesCount: changedFiles.length,
+      blockingIssues: hygiene.blockingIssues,
+      ...(hygiene.warnings.length > 0 ? { hygieneWarnings: hygiene.warnings } : {}),
+    });
+  }
+
+  // 2. Check QA evidence & non-secret workspace fingerprint freshness on Tier >= 2
+  const currentFp = getNonSecretDirtyFingerprint(cwd);
+  let qaEvidence = null;
+  if (tierNum >= 2 && !opts.allowNoQa) {
+    const latestQa = findLatestQaReport(cwd, opts.task || null);
+    if (!latestQa) {
+      failClosed("MISSING_QA_EVIDENCE", {
+        tier: `Tier ${tierNum}`,
+        ...(opts.task ? { task: sanitizeSegment(opts.task) } : {}),
+        hint: "Tier >= 2 tasks require a verified QA run (`factory-gate.mjs qa-run`). Pass `--tier 0`, `--tier 1`, or `--allow-no-qa` only for docs/cosmetic tasks.",
+      });
+    }
+
+    const qaStatus = latestQa.report?.status;
+    if (qaStatus !== "PASS" && qaStatus !== "PLATFORM_REQUIRED") {
+      failClosed("UNRESOLVED_QA_STATUS", {
+        reportPath: latestQa.relPath,
+        qaStatus: qaStatus || "UNKNOWN",
+        hint: "Latest QA report is not PASS (or PLATFORM_REQUIRED); resolve test failures before concluding.",
+      });
+    }
+
+    const testedFp = latestQa.report?.tested_state?.dirty_state_fingerprint || null;
+    if (!testedFp || testedFp !== currentFp.fingerprint) {
+      failClosed("STALE_QA_FINGERPRINT", {
+        reportPath: latestQa.relPath,
+        testedFingerprint: testedFp,
+        currentFingerprint: currentFp.fingerprint,
+        hint: "Production or test files changed after the last QA run; re-run `factory-gate.mjs qa-run` on the final workspace state.",
+      });
+    }
+
+    qaEvidence = {
+      reportPath: latestQa.relPath,
+      status: qaStatus,
+      fingerprintVerified: true,
+    };
+  }
+
+  const dependencyManifestsModified = changedFiles.filter((f) =>
+    /(^|\/)(package\.json|pyproject\.toml|cargo\.toml|go\.mod)$/i.test(f)
+  );
+
+  console.log(
+    JSON.stringify({
+      status: "PASS",
+      tier: `Tier ${tierNum}`,
+      head: state.head,
+      dirtyFilesCount: changedFiles.length,
+      workspaceFingerprint: currentFp.fingerprint,
+      ...(qaEvidence ? { qaEvidence } : { qaEvidence: "SKIPPED_FOR_LOW_TIER_OR_FLAG" }),
+      ...(dependencyManifestsModified.length > 0
+        ? {
+          dependencyManifestsModified,
+          dependencyHint: "Ensure `factory-gate.mjs check-deps` passed for modified dependency manifests.",
+        }
+        : {}),
+      ...(hygiene.warnings.length > 0 ? { hygieneWarnings: hygiene.warnings } : {}),
+    })
+  );
+}
+
 async function main() {
   const args = process.argv.slice(2);
   const sub = args[0];
@@ -2536,6 +2731,7 @@ async function main() {
   let resetDiff = false;
   const verifyOpts = { planFile: null, strictScope: false };
   const qaOpts = {};
+  const finalCheckOpts = { tier: 2, task: null, allowNoQa: false };
   const attemptOpts = { lineage: null, signature: null, action: null, newCycle: false, reason: null, statusOnly: false };
   const depOpts = { pkgs: [], cveApproved: null, offline: false };
   const rest = [];
@@ -2552,17 +2748,23 @@ async function main() {
     } else if (args[i] === "--strict-scope") {
       verifyOpts.strictScope = true;
     } else if (args[i] === "--task" && args[i + 1]) {
-      qaOpts.task = args[++i];
+      const v = args[++i];
+      qaOpts.task = v;
+      finalCheckOpts.task = v;
     } else if (args[i] === "--cmd" && args[i + 1]) {
       qaOpts.cmd = args[++i];
     } else if (args[i] === "--tier" && args[i + 1]) {
-      qaOpts.tier = args[++i];
+      const v = args[++i];
+      qaOpts.tier = v;
+      finalCheckOpts.tier = v;
     } else if (args[i] === "--timeout" && args[i + 1]) {
       qaOpts.timeout = args[++i];
     } else if (args[i] === "--run-id" && args[i + 1]) {
       qaOpts.runId = args[++i];
     } else if (args[i] === "--allow-zero-tests") {
       qaOpts.allowZeroTests = true;
+    } else if (args[i] === "--allow-no-qa") {
+      finalCheckOpts.allowNoQa = true;
     } else if (args[i] === "--lineage" && args[i + 1]) {
       attemptOpts.lineage = args[++i];
     } else if (args[i] === "--signature" && args[i + 1]) {
@@ -2608,6 +2810,8 @@ async function main() {
     await cmdImpact(cwd, rest);
   } else if (sub === "qa-run") {
     cmdQaRun(cwd, qaOpts);
+  } else if (sub === "final-check") {
+    cmdFinalCheck(cwd, finalCheckOpts);
   } else {
     failClosed("UNKNOWN_SUBCOMMAND", { subcommand: sub });
   }

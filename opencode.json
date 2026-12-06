@@ -45,6 +45,166 @@
     },
     {
       "action": "tool.use",
+      "resource": "shell:irm *|*iex*",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:Invoke-RestMethod *|*iex*",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:Remove-Item *.git*",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:ri *.git*",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:rd /s *.git*",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:rmdir /s *.git*",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:del /f *.git*",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:Remove-Item C:\\* -Recurse*",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:Remove-Item \\* -Recurse*",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:Remove-Item ~* -Recurse*",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:Remove-Item $HOME* -Recurse*",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:cat .env",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:cat .env *",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:cat */.env",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:cat */.env *",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:cat *.env.local*",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:cat *.env.prod*",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:cat *.env.dev*",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:cat *.env.stag*",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:cat *.envrc*",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:type .env",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:type *\\.env",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:Get-Content .env",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:Get-Content * .env",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:Get-Content */.env",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:Get-Content *\\.env",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:Get-Content *.env.local*",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:Get-Content *.env.prod*",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:Get-Content *.envrc*",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:gc .env",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:gc */.env",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:gc *\\.env",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
       "resource": "shell:git push*--force*",
       "effect": "deny"
     },
@@ -1056,6 +1216,166 @@
     {
       "action": "shell",
       "resource": "Invoke-WebRequest *|*iex*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "irm *|*iex*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "Invoke-RestMethod *|*iex*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "Remove-Item *.git*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "ri *.git*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "rd /s *.git*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "rmdir /s *.git*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "del /f *.git*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "Remove-Item C:\\* -Recurse*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "Remove-Item \\* -Recurse*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "Remove-Item ~* -Recurse*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "Remove-Item $HOME* -Recurse*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "cat .env",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "cat .env *",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "cat */.env",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "cat */.env *",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "cat *.env.local*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "cat *.env.prod*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "cat *.env.dev*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "cat *.env.stag*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "cat *.envrc*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "type .env",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "type *\\.env",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "Get-Content .env",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "Get-Content * .env",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "Get-Content */.env",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "Get-Content *\\.env",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "Get-Content *.env.local*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "Get-Content *.env.prod*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "Get-Content *.envrc*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "gc .env",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "gc */.env",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "gc *\\.env",
       "effect": "deny"
     },
     {

@@ -366,6 +366,22 @@ function getTierMode(tiers) {
   return tiers.fast && tiers.fast !== tiers.medium ? "3-tier" : "2-tier";
 }
 
+function inferModelFamily(modelId) {
+  const s = String(modelId || "").toLowerCase();
+  if (/(?:^|[\/_-])claude(?:[\/_-]|$)/.test(s)) return "anthropic-claude";
+  if (/(?:^|[\/_-])(?:gpt|o1|o3|o4|codex)(?:[\/_.-]|$)/.test(s)) return "openai-gpt";
+  if (/(?:^|[\/_-])gemini(?:[\/_.-]|$)/.test(s)) return "google-gemini";
+  if (/(?:^|[\/_-])mimo(?:[\/_.-]|$)/.test(s)) return "xiaomi-mimo";
+  if (/(?:^|[\/_-])deepseek(?:[\/_.-]|$)/.test(s)) return "deepseek";
+  if (/(?:^|[\/_-])qwen(?:[\/_.-]|$)/.test(s)) return "alibaba-qwen";
+  if (/(?:^|[\/_-])llama(?:[\/_.-]|$)/.test(s)) return "meta-llama";
+  if (/(?:^|[\/_-])(?:mistral|codestral)(?:[\/_.-]|$)/.test(s)) return "mistral";
+  if (/(?:^|[\/_-])glm(?:[\/_.-]|$)/.test(s)) return "zhipu-glm";
+  if (/(?:^|[\/_-])(?:kimi|moonshot)(?:[\/_.-]|$)/.test(s)) return "moonshot-kimi";
+  const slashIdx = s.indexOf("/");
+  return slashIdx > 0 ? s.slice(0, slashIdx) : s;
+}
+
 function resolveAgentSpec(spec, tiers, agentId) {
   const trimmed = String(spec || "").trim();
   if (!trimmed) {
@@ -723,6 +739,15 @@ function cmdDoctor(cwd) {
       policies.some((r) => r.action === "tool.use" && r.resource === "shell:curl *|*sh*" && r.effect === "deny"),
       "opencode.json policies missing remote pipe-to-shell (curl *|*sh*) deny."
     );
+    check(
+      policies.some((r) => r.action === "tool.use" && r.resource === "shell:Remove-Item *.git*" && r.effect === "deny"),
+      "opencode.json policies missing PowerShell destructive .git removal (shell:Remove-Item *.git*) deny."
+    );
+    check(
+      policies.some((r) => r.action === "tool.use" && r.resource === "shell:Get-Content .env" && r.effect === "deny") &&
+        policies.some((r) => r.action === "tool.use" && r.resource === "shell:cat .env" && r.effect === "deny"),
+      "opencode.json policies missing direct shell .env read guards (shell:cat .env / shell:Get-Content .env)."
+    );
   }
 
   let resolvedModels = null;
@@ -744,6 +769,14 @@ function cmdDoctor(cwd) {
         else factory[id] = spec === "@strong" ? tiers.strong : spec === "@medium" ? tiers.medium : spec === "@fast" ? (tiers.fast || tiers.medium) : spec;
       }
       resolvedModels = { tiers, tierMode: getTierMode(tiers), builtin, factory };
+      const coderFam = inferModelFamily(factory["worker-executor"]);
+      const qaFam = inferModelFamily(factory["qa-test-assurance"]);
+      const secopsFam = inferModelFamily(factory["secops-auditor"]);
+      if (coderFam && coderFam === qaFam && coderFam === secopsFam) {
+        warnings.push(
+          `Model monoculture advisory: worker-executor, qa-test-assurance, and secops-auditor all use the "${coderFam}" family. When multiple providers are available, assigning a distinct family to secops-auditor or worker-executor reduces shared blind spots.`
+        );
+      }
     } catch (err) {
       issues.push(`profiles.json validation failed: ${err instanceof Error ? err.message : String(err)}`);
     }

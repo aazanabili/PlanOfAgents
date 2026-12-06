@@ -57,6 +57,7 @@ node .opencode/scripts/factory-gate.mjs scan-diff
 node .opencode/scripts/factory-gate.mjs attempt --lineage <id> --signature "<sig>" [--action "<summary>"]
 node .opencode/scripts/factory-gate.mjs check-deps [--pkg <eco:name@ver>] [--cve-approved <CVE-ID>]
 node .opencode/scripts/factory-gate.mjs qa-run --task <id> --tier <0-4> --cmd "<concise-test-cmd>"
+node .opencode/scripts/factory-gate.mjs final-check [--tier <0-4>] [--task <id>] [--allow-no-qa]
 ```
 
 ## 5. Slash Commands (11 Workflows)
