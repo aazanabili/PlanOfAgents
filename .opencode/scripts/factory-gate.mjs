@@ -5,7 +5,10 @@
  *
  * Subcommands:
  *   node .opencode/scripts/factory-gate.mjs snapshot [--dir <path>] [--id <id>] [--reset-diff]
- *   node .opencode/scripts/factory-gate.mjs verify <agent-id[,agent-id2...]> [--dir <path>] [--id <id>]
+ *   node .opencode/scripts/factory-gate.mjs verify <agent-id[,agent-id2...]> [--dir <path>] [--id <id>] [--plan <file>] [--strict-scope]
+ *   node .opencode/scripts/factory-gate.mjs scan-diff [--dir <path>]
+ *   node .opencode/scripts/factory-gate.mjs attempt --lineage <id> [--signature "<sig>"] [--action "<summary>"] [--new-cycle --reason "<why>"] [--status] [--dir <path>]
+ *   node .opencode/scripts/factory-gate.mjs check-deps [--pkg <eco:name@ver>] [--cve-approved <CVE-ID>] [--offline] [--dir <path>]
  *   node .opencode/scripts/factory-gate.mjs route <file1> [file2 ...] [--dir <path>]
  *   node .opencode/scripts/factory-gate.mjs map [--dir <path>]
  *   node .opencode/scripts/factory-gate.mjs impact <file-or-term...> [--dir <path>]
@@ -102,13 +105,14 @@ function matchesAny(filePath, patterns, flags = "") {
 }
 
 const QA_TEST_PATTERNS = [
-  "*.test.ts", "*.test.tsx", "*.test.js", "*.test.jsx",
-  "*.spec.ts", "*.spec.tsx", "*.spec.js", "*.spec.jsx",
+  "*.test.ts", "*.test.tsx", "*.test.js", "*.test.jsx", "*.test.mjs", "*.test.cjs",
+  "*.spec.ts", "*.spec.tsx", "*.spec.js", "*.spec.jsx", "*.spec.mjs", "*.spec.cjs",
   "*_test.go", "*_test.py", "*_test.dart", "*_test.exs", "*_test.rs",
   "*Test.kt", "*Tests.kt", "*Test.java", "*Tests.java", "*Tests.swift",
   "test_*.py", "*/test_*.py", "conftest.py", "*/conftest.py",
   "tests/*", "*/tests/*", "__tests__/*", "*/__tests__/*",
   "e2e/*", "*/e2e/*", "src/test/*", "*/src/test/*",
+  "cypress/*", "*/cypress/*", "cypress.config.*", "*/cypress.config.*",
   "src/androidTest/*", "*/src/androidTest/*",
   "*Tests/*", "*UITests/*",
   "vitest.config.*", "*/vitest.config.*",
@@ -138,6 +142,7 @@ const KNOWN_AGENTS = new Set([
 ]);
 
 const GOVERNANCE_PATTERNS = [
+  ".git/*",
   ".opencode/*", "opencode.json", "AGENTS.md",
   ".orchestrator/*",
   "ARCHITECTURE_LOCK.md", "STACK_AND_PATTERNS_MATRIX.md",
@@ -150,8 +155,9 @@ const GOVERNANCE_PATTERNS = [
 const SECRET_PATTERNS = [
   ".env", ".env.*", "*.env", "*.env.*", ".envrc", "*.envrc",
   "*.pem", "*.key", "*.jks", "*.keystore", "*.p8", "*.p12", "*.pfx",
-  "*.mobileprovision", "*id_rsa*", "*id_ed25519*", "*.npmrc", "*secrets/*",
-  "*.ssh/*", "*.aws/*",
+  "*.mobileprovision", "*id_rsa*", "*id_ed25519*", "*.npmrc", ".npmrc",
+  "*.pypirc", ".pypirc", "*.netrc", ".netrc",
+  "*secrets/*", "*.ssh/*", "*.aws/*", "*.kube/config", ".kube/config",
 ];
 
 const ALLOWED_ENV_TEMPLATES = [
@@ -234,6 +240,7 @@ function isInternalGateFile(filePath, id) {
   return (
     norm === `.orchestrator/state/gate-${id}.json` ||
     /^\.orchestrator\/state\/gate-[^/]+\.json$/.test(norm) ||
+    /^\.orchestrator\/state\/lineage-[^/]+\.json$/.test(norm) ||
     norm === ".orchestrator/state/worker-session.json" ||
     norm === ".orchestrator/state/last-diff.patch" ||
     norm === ".orchestrator/state/mode-state.json" ||
@@ -448,7 +455,363 @@ function cmdSnapshot(cwd, id, { resetDiff = false } = {}) {
   );
 }
 
-function cmdVerify(cwd, agentArg, id) {
+const CODE_SOURCE_EXTS = new Set([
+  ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs",
+  ".vue", ".svelte", ".astro",
+  ".py", ".rs", ".go", ".kt", ".java", ".swift", ".dart",
+  ".sql", ".sh", ".bash", ".ps1", ".c", ".cc", ".cpp", ".h", ".zig",
+]);
+
+const CONFIG_CODE_EXTS = new Set([
+  ...CODE_SOURCE_EXTS,
+  ".yaml", ".yml", ".toml", ".xml", ".gradle", ".plist", ".entitlements",
+]);
+
+const LOCKFILE_BASENAMES = new Set([
+  "pnpm-lock.yaml", "package-lock.json", "yarn.lock", "bun.lock", "bun.lockb",
+  "Cargo.lock", "uv.lock", "poetry.lock", "go.sum",
+]);
+
+const UNICODE_TAG_RE = /[\u{E0000}-\u{E007F}]/u;
+const TROJAN_BIDI_OVERRIDE_RE = /[\u202A-\u202E\u2066-\u2069]/;
+
+function isExecutableTestFile(filePath) {
+  const norm = toPosix(filePath);
+  if (!matchesAny(norm, QA_TEST_PATTERNS)) return false;
+  if (
+    matchesAny(norm, [
+      "vitest.config.*", "*/vitest.config.*",
+      "playwright.config.*", "*/playwright.config.*",
+      "jest.config.*", "*/jest.config.*",
+      "jest.setup.*", "*/jest.setup.*",
+      "cypress.config.*", "*/cypress.config.*",
+      "lighthouserc.*", "*/lighthouserc.*",
+      ".lighthouserc.*", "*/.lighthouserc.*",
+      "__snapshots__/*", "*/__snapshots__/*", "*.snap",
+      "fixtures/*", "*/fixtures/*",
+    ])
+  ) {
+    return false;
+  }
+  return CODE_SOURCE_EXTS.has(extname(norm).toLowerCase());
+}
+
+function isStrictUnicodeTarget(filePath) {
+  const norm = toPosix(filePath);
+  if (norm === "AGENTS.md" || norm === "opencode.json" || norm.startsWith(".opencode/")) {
+    return true;
+  }
+  return CONFIG_CODE_EXTS.has(extname(norm).toLowerCase());
+}
+
+function parseAddedLinesFromUnifiedDiff(patchText) {
+  const entries = [];
+  if (!patchText) return entries;
+  const lines = patchText.split(/\r?\n/);
+  let currentLine = 0;
+  for (const line of lines) {
+    const hunk = line.match(/^@@\s+-\d+(?:,\d+)?\s+\+(\d+)(?:,\d+)?\s+@@/);
+    if (hunk) {
+      currentLine = Number(hunk[1]);
+      continue;
+    }
+    if (line.startsWith("+++ ") || line.startsWith("--- ") || line.startsWith("diff --git ")) {
+      continue;
+    }
+    if (line.startsWith("+")) {
+      entries.push({ line: currentLine || 1, text: line.slice(1) });
+      if (currentLine > 0) currentLine++;
+    } else if (line.startsWith(" ")) {
+      if (currentLine > 0) currentLine++;
+    }
+  }
+  return entries;
+}
+
+function scanFileAddedLines(cwd, relPath, addedEntries, fullContent = null) {
+  const norm = toPosix(relPath);
+  const base = basename(norm);
+  if (LOCKFILE_BASENAMES.has(base)) {
+    return { blockingIssues: [], warnings: [] };
+  }
+
+  const ext = extname(norm).toLowerCase();
+  const isMarkdown = ext === ".md" || ext === ".mdx";
+  const isCodeFile = CODE_SOURCE_EXTS.has(ext);
+  const isTestFile = matchesAny(norm, QA_TEST_PATTERNS);
+  const isExecTest = isExecutableTestFile(norm);
+  const strictUnicode = isStrictUnicodeTarget(norm);
+
+  const blockingIssues = [];
+  const warnings = [];
+
+  if (fullContent && UNICODE_TAG_RE.test(fullContent)) {
+    blockingIssues.push({
+      rule: "UNICODE_TAG_INJECTION",
+      file: norm,
+      line: 1,
+      detail: "Hidden Unicode Tag characters (U+E0000..U+E007F) detected (Rules File Backdoor vector).",
+    });
+  }
+
+  const LIVE_SECRET_PATTERNS = [
+    { name: "PRIVATE_KEY_HEADER", re: /-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP )?PRIVATE KEY-----/, skipMd: true },
+    { name: "STRIPE_LIVE_SECRET", re: /\bsk_live_[0-9a-zA-Z]{24,}\b/, skipMd: false },
+    { name: "AWS_ACCESS_KEY_ID", re: /\bAKIA[0-9A-Z]{16}\b/, skipMd: false },
+    { name: "GITHUB_PAT", re: /\b(?:ghp_[0-9a-zA-Z]{36}|github_pat_[0-9a-zA-Z_]{50,})\b/, skipMd: false },
+    { name: "GITLAB_PAT", re: /\bglpat-[0-9a-zA-Z_-]{20,}\b/, skipMd: false },
+    { name: "SLACK_TOKEN", re: /\bxox[baprs]-[0-9A-Za-z-]{24,}\b/, skipMd: false },
+  ];
+
+  const LAZY_OMISSION_RE =
+    /^\s*(?:\/\/|#|\/\*+|\*)\s*(?:\.\.\.|…)\s*(?:rest of|existing|remaining|unchanged|omitted)\s+(?:code|implementation|file|methods?|functions?|lines|imports|logic|fields|props|handlers?|routes?)\b/i;
+  const TEST_FOCUS_RE = /\b(?:describe|it|test|context)\.only\s*\(|^\s*(?:fit|fdescribe)\s*\(/;
+  const TEST_TAUTOLOGY_RE =
+    /\bexpect\s*\(\s*(true|false|1|0|null|undefined)\s*\)\s*\.to(?:Be|StrictEqual|Equal)\s*\(\s*\1\s*\)|^\s*assert\s+True\s*(?:#.*)?$/;
+  const LINT_SUPPRESS_RE =
+    /(?:\/\/|\/\*+|\*|#)\s*(?:@ts-ignore\b|@ts-nocheck\b|eslint-disable\b|biome-ignore\b|type:\s*ignore\b|noqa\b|nosec\b)|#\[allow\(/;
+  const UNSAFE_ANY_RE = /\bas\s+any\b|:\s*any\b/;
+  const PROD_STUB_RE =
+    /(?:throw\s+new\s+Error\s*\(\s*["'`]not\s+implemented|todo!\s*\(|unimplemented!\s*\(|process\.env\.NODE_ENV\s*===\s*["'`]test["'`]|catch\s*(?:\([^)]*\))?\s*\{\s*\})/i;
+  const SKIPPED_TEST_RE =
+    /\b(?:describe|it|test)\.skip\s*\(|^\s*(?:xit|xdescribe|xtest)\s*\(|@pytest\.mark\.skip\b|#\[ignore\b/;
+
+  for (const { line, text } of addedEntries) {
+    if (UNICODE_TAG_RE.test(text) && blockingIssues.every((b) => b.rule !== "UNICODE_TAG_INJECTION")) {
+      blockingIssues.push({
+        rule: "UNICODE_TAG_INJECTION",
+        file: norm,
+        line,
+        detail: "Hidden Unicode Tag characters (U+E0000..U+E007F) detected.",
+      });
+    }
+    if (strictUnicode && TROJAN_BIDI_OVERRIDE_RE.test(text)) {
+      blockingIssues.push({
+        rule: "TROJAN_BIDI_OVERRIDE",
+        file: norm,
+        line,
+        detail: "Bidirectional override characters (U+202A..U+202E / U+2066..U+2069) are forbidden in code and factory governance files.",
+      });
+    }
+
+    for (const pat of LIVE_SECRET_PATTERNS) {
+      if (pat.skipMd && isMarkdown) continue;
+      if (pat.re.test(text) && !text.includes("AKIAIOSFODNN7EXAMPLE")) {
+        blockingIssues.push({
+          rule: "LIVE_SECRET_LEAK",
+          secretType: pat.name,
+          file: norm,
+          line,
+          detail: `Potential live credential or private key (${pat.name}) detected in added lines.`,
+        });
+      }
+    }
+
+    if (isCodeFile && !isTestFile) {
+      if (LAZY_OMISSION_RE.test(text)) {
+        blockingIssues.push({
+          rule: "LAZY_OMISSION_PLACEHOLDER",
+          file: norm,
+          line,
+          detail: "Lazy code-omission placeholder comment detected in production source.",
+        });
+      }
+      if (LINT_SUPPRESS_RE.test(text) || UNSAFE_ANY_RE.test(text)) {
+        warnings.push({
+          rule: "LINTER_OR_TYPE_SUPPRESSION",
+          file: norm,
+          line,
+          snippet: text.trim().slice(0, 120),
+        });
+      }
+      if (PROD_STUB_RE.test(text)) {
+        warnings.push({
+          rule: "STUB_OR_EMPTY_CATCH_OR_TEST_BRANCH",
+          file: norm,
+          line,
+          snippet: text.trim().slice(0, 120),
+        });
+      }
+    }
+
+    if (isExecTest) {
+      if (TEST_FOCUS_RE.test(text)) {
+        blockingIssues.push({
+          rule: "TEST_FOCUS_FILTER",
+          file: norm,
+          line,
+          detail: "Focused test filter (.only / fit / fdescribe) is forbidden.",
+        });
+      }
+      if (TEST_TAUTOLOGY_RE.test(text)) {
+        blockingIssues.push({
+          rule: "TEST_TAUTOLOGY",
+          file: norm,
+          line,
+          detail: "Tautological literal assertion (e.g. expect(true).toBe(true)) is forbidden.",
+        });
+      }
+      if (SKIPPED_TEST_RE.test(text)) {
+        warnings.push({
+          rule: "SKIPPED_TEST_ADDED",
+          file: norm,
+          line,
+          snippet: text.trim().slice(0, 120),
+        });
+      }
+    }
+  }
+
+  return { blockingIssues, warnings };
+}
+
+function scanDeltaHygiene(cwd, files, postState, diffBase) {
+  const blockingIssues = [];
+  const warnings = [];
+
+  for (const f of files) {
+    const abs = join(cwd, f);
+    if (!existsSync(abs)) continue;
+    let buf;
+    try {
+      const st = statSync(abs);
+      if (!st.isFile() || st.size > 2 * 1024 * 1024) continue;
+      buf = readFileSync(abs);
+    } catch {
+      continue;
+    }
+    if (buf.includes(0)) continue;
+
+    const fullContent = buf.toString("utf8");
+    let addedEntries = [];
+    if (postState && f in postState.untrackedHashes) {
+      addedEntries = fullContent.split(/\r?\n/).map((text, idx) => ({ line: idx + 1, text }));
+    } else {
+      const patchWork = runGit(["diff", "-U0", diffBase, "--", f], cwd);
+      const patchStaged = runGit(["diff", "--cached", "-U0", diffBase, "--", f], cwd);
+      addedEntries = [
+        ...parseAddedLinesFromUnifiedDiff(patchWork),
+        ...parseAddedLinesFromUnifiedDiff(patchStaged),
+      ];
+    }
+
+    const res = scanFileAddedLines(cwd, f, addedEntries, fullContent);
+    blockingIssues.push(...res.blockingIssues);
+    warnings.push(...res.warnings);
+  }
+
+  return { blockingIssues, warnings: warnings.slice(0, 30) };
+}
+
+function extractPlanManifest(cwd, explicitPlan = null) {
+  let planPath = null;
+  let planLabel = null;
+  if (explicitPlan) {
+    const direct = resolve(cwd, explicitPlan);
+    const inPlans = join(cwd, ".orchestrator", "plans", explicitPlan);
+    if (existsSync(direct)) {
+      planPath = direct;
+      planLabel = toPosix(explicitPlan);
+    } else if (existsSync(inPlans)) {
+      planPath = inPlans;
+      planLabel = `.orchestrator/plans/${explicitPlan}`;
+    }
+  } else {
+    const active = detectActivePlanFile(cwd);
+    if (active) {
+      planPath = join(cwd, ".orchestrator", "plans", active);
+      planLabel = `.orchestrator/plans/${active}`;
+    }
+  }
+  if (!planPath || !existsSync(planPath)) return null;
+
+  let md;
+  try {
+    md = readFileSync(planPath, "utf8");
+  } catch {
+    return null;
+  }
+
+  const headingRe = /^##\s+(?:\d+\.\s*)?(?:Exact\s+)?Target File Manifest[^\r\n]*\r?\n/im;
+  const headMatch = headingRe.exec(md);
+  if (!headMatch) return null;
+  const afterHeading = md.slice(headMatch.index + headMatch[0].length);
+  const nextHeading = /^##\s+/m.exec(afterHeading);
+  const sectionBody = nextHeading ? afterHeading.slice(0, nextHeading.index) : afterHeading;
+  if (!sectionBody) return null;
+
+  const rawTokens = Array.from(sectionBody.matchAll(/`([^`\r\n]+)`/g)).map((m) => m[1].trim());
+  const ignoredTokens = new Set([
+    ...KNOWN_AGENTS,
+    "CREATE", "MODIFY", "RENAME", "DELETE", "UPDATE", "NONE",
+  ]);
+
+  const patterns = new Set();
+  for (const tok of rawTokens) {
+    if (!tok || tok.includes(" ") || ignoredTokens.has(tok)) continue;
+    const cleaned = toPosix(tok);
+    const looksLikePath =
+      cleaned.includes("/") ||
+      cleaned.includes("*") ||
+      /\.[a-z0-9]{1,10}$/i.test(cleaned) ||
+      /^(Dockerfile|Makefile|Jenkinsfile)$/i.test(cleaned);
+    if (!looksLikePath) continue;
+    if (cleaned.endsWith("/")) {
+      patterns.add(`${cleaned}*`);
+    } else {
+      patterns.add(cleaned);
+    }
+  }
+
+  if (patterns.size === 0) return null;
+
+  const patList = Array.from(patterns);
+  if (patList.some((p) => /(^|\/)package\.json$/.test(p))) {
+    patterns.add("pnpm-lock.yaml");
+    patterns.add("package-lock.json");
+    patterns.add("yarn.lock");
+    patterns.add("bun.lock");
+    patterns.add("bun.lockb");
+  }
+  if (patList.some((p) => /(^|\/)Cargo\.toml$/.test(p))) {
+    patterns.add("Cargo.lock");
+  }
+  if (patList.some((p) => /(^|\/)pyproject\.toml$/.test(p))) {
+    patterns.add("uv.lock");
+    patterns.add("poetry.lock");
+  }
+  if (patList.some((p) => /(^|\/)go\.mod$/.test(p))) {
+    patterns.add("go.sum");
+  }
+
+  return { planFile: planLabel, patterns: Array.from(patterns) };
+}
+
+function cmdScanDiff(cwd) {
+  const state = getTreeState(cwd, "scan-diff");
+  const diffBase = state.head === "UNBORN_HEAD" ? EMPTY_TREE_HASH : "HEAD";
+  const changedFiles = Array.from(
+    new Set([...Object.keys(state.trackedDiffHashes), ...Object.keys(state.untrackedHashes)])
+  ).sort();
+  const hygiene = scanDeltaHygiene(cwd, changedFiles, state, diffBase);
+  if (hygiene.blockingIssues.length > 0) {
+    failClosed("DIFF_HYGIENE_VIOLATION", {
+      scannedFilesCount: changedFiles.length,
+      blockingIssues: hygiene.blockingIssues,
+      hygieneWarnings: hygiene.warnings,
+    });
+  }
+  console.log(
+    JSON.stringify({
+      status: "PASS",
+      scannedFilesCount: changedFiles.length,
+      blockingIssues: [],
+      ...(hygiene.warnings.length > 0 ? { hygieneWarnings: hygiene.warnings } : {}),
+    })
+  );
+}
+
+function cmdVerify(cwd, agentArg, id, verifyOpts = {}) {
   const agents = String(agentArg || "")
     .split(",")
     .map((s) => s.trim())
@@ -519,8 +882,58 @@ function cmdVerify(cwd, agentArg, id) {
   const delta = Array.from(deltaSet).sort();
   const violations = delta.filter((f) => !agents.some((a) => isOwnedByAgent(a, f)));
 
+  if (violations.length > 0) {
+    const touchesQaConfigOrTest =
+      agents.includes("worker-executor") && violations.some((f) => matchesAny(f, QA_TEST_PATTERNS));
+    failClosed("OWNERSHIP_VIOLATION", {
+      agent: agentArg,
+      ...(agents.length > 1 ? { agents } : {}),
+      delta,
+      violations,
+      untrackedViolations: violations.filter((f) => f in post.untrackedHashes),
+      trackedViolations: violations.filter((f) => !(f in post.untrackedHashes)),
+      ...(touchesQaConfigOrTest
+        ? {
+          hint: "Test files and test-runner configs (vitest/playwright/jest/conftest) are owned exclusively by qa-test-assurance; delegate their creation or updates to qa-test-assurance.",
+        }
+        : {}),
+    });
+  }
+
+  // Content-level anti-cheat & hygiene scan on newly added lines of delta files
+  const diffBase = post.head === "UNBORN_HEAD" ? EMPTY_TREE_HASH : "HEAD";
+  const hygiene = delta.length > 0 ? scanDeltaHygiene(cwd, delta, post, diffBase) : { blockingIssues: [], warnings: [] };
+  if (hygiene.blockingIssues.length > 0) {
+    failClosed("DIFF_HYGIENE_VIOLATION", {
+      agent: agentArg,
+      delta,
+      blockingIssues: hygiene.blockingIssues,
+      ...(hygiene.warnings.length > 0 ? { hygieneWarnings: hygiene.warnings } : {}),
+    });
+  }
+
+  // Scope-creep check against ## 2. Exact Target File Manifest for worker-executor
+  let outOfPlanFiles = [];
+  let manifestPlanChecked = null;
+  if (agents.includes("worker-executor") && delta.length > 0) {
+    const manifest = extractPlanManifest(cwd, verifyOpts.planFile || null);
+    if (manifest && manifest.patterns.length > 0) {
+      manifestPlanChecked = manifest.planFile;
+      outOfPlanFiles = delta.filter((f) => !matchesAny(f, manifest.patterns));
+      if (outOfPlanFiles.length > 0 && verifyOpts.strictScope) {
+        failClosed("SCOPE_CREEP_VIOLATION", {
+          agent: agentArg,
+          planFile: manifest.planFile,
+          outOfPlanFiles,
+          allowedManifestPatterns: manifest.patterns,
+          hint: "Revert unrequested file edits or update ## 2. Exact Target File Manifest in the plan before expanding scope.",
+        });
+      }
+    }
+  }
+
   let cumulativePatchFiles;
-  if (agents.length === 1 && agents[0] === "worker-executor" && violations.length === 0 && delta.length > 0) {
+  if (agents.length === 1 && agents[0] === "worker-executor" && delta.length > 0) {
     mkdirSync(stateDir, { recursive: true });
     const activePlan = detectActivePlanFile(cwd);
     const prevSession = readWorkerSession(stateDir);
@@ -539,7 +952,6 @@ function cmdVerify(cwd, agentArg, id) {
       updatedAt: post.timestamp,
     });
 
-    const diffBase = post.head === "UNBORN_HEAD" ? EMPTY_TREE_HASH : "HEAD";
     const patchChunks = [];
     const livePatchFiles = [];
     for (const f of mergedFiles) {
@@ -561,23 +973,8 @@ function cmdVerify(cwd, agentArg, id) {
     cumulativePatchFiles = livePatchFiles;
   }
 
-  if (violations.length > 0) {
-    const touchesQaConfigOrTest =
-      agents.includes("worker-executor") && violations.some((f) => matchesAny(f, QA_TEST_PATTERNS));
-    failClosed("OWNERSHIP_VIOLATION", {
-      agent: agentArg,
-      ...(agents.length > 1 ? { agents } : {}),
-      delta,
-      violations,
-      untrackedViolations: violations.filter((f) => f in post.untrackedHashes),
-      trackedViolations: violations.filter((f) => !(f in post.untrackedHashes)),
-      ...(touchesQaConfigOrTest
-        ? {
-          hint: "Test files and test-runner configs (vitest/playwright/jest/conftest) are owned exclusively by qa-test-assurance; delegate their creation or updates to qa-test-assurance.",
-        }
-        : {}),
-    });
-  }
+  const zeroChangesWarning =
+    agents.includes("worker-executor") && delta.length === 0 ? "ZERO_FILE_CHANGES_DETECTED" : null;
 
   console.log(
     JSON.stringify({
@@ -586,6 +983,9 @@ function cmdVerify(cwd, agentArg, id) {
       ...(agents.length > 1 ? { agents } : {}),
       delta,
       ...(cumulativePatchFiles ? { cumulativePatchFiles } : {}),
+      ...(zeroChangesWarning ? { warning: zeroChangesWarning } : {}),
+      ...(outOfPlanFiles.length > 0 ? { planFile: manifestPlanChecked, outOfPlanFiles } : {}),
+      ...(hygiene.warnings.length > 0 ? { hygieneWarnings: hygiene.warnings } : {}),
       violations: [],
     })
   );
@@ -609,16 +1009,26 @@ function cmdRoute(cwd, files) {
   let secopsRequired = false;
   let warRoomRequired = false;
   let seoRegressionCheck = false;
+  let dependencyAuditRequired = false;
+  const seoDomains = new Set();
   const reasons = [];
 
   const UI_SINK_REGEX =
-    /(dangerouslySetInnerHTML|innerHTML|outerHTML|v-html|\{@html|eval\s*\(|new\s+Function\s*\(|shell\.openExternal|executeJavaScript)/;
+    /(dangerouslySetInnerHTML|innerHTML|outerHTML|document\.write\s*\(|v-html|\{@html|eval\s*\(|new\s+Function\s*\(|shell\.openExternal|executeJavaScript)/;
+  const DANGEROUS_EXEC_SQL_TLS_REGEX =
+    /(\bchild_process\b|\bexecSync\s*\(|\bexec\s*\(|\bspawnSync\s*\([\s\S]{0,120}shell\s*:\s*true|\$queryRawUnsafe\b|\$executeRawUnsafe\b|\bsql\.raw\s*\(|rejectUnauthorized\s*:\s*false|NODE_TLS_REJECT_UNAUTHORIZED\s*=\s*["']?0)/;
+  const SERVER_ACTION_DIRECTIVE_REGEX = /^\s*["']use server["']\s*;?/m;
+  const DEPENDENCY_MANIFEST_REGEX =
+    /(^|\/)(package\.json|pnpm-lock\.yaml|yarn\.lock|bun\.lockb?|package-lock\.json|pyproject\.toml|uv\.lock|poetry\.lock|Cargo\.toml|Cargo\.lock|go\.mod|go\.sum)$/i;
   // Opt-in UI agent bridge (UI SDK / WebMCP): privileged control channel, never a cosmetic change.
   const UI_AGENT_BRIDGE_REGEX =
     /(from\s+["']@ui-sdk\/[^"']*\/agent["']|require\(\s*["']@ui-sdk\/[^"']*\/agent["']\s*\)|\b(?:navigator|document)\.modelContext\b)/;
-  // SEO-critical metadata emitted from code (framework-agnostic).
-  const SEO_METADATA_REGEX =
-    /(generateMetadata|export\s+const\s+metadata\b|<Head\b|useHead\s*\(|useSeoMeta\s*\(|rel=["']canonical|hreflang|noindex|application\/ld\+json)/;
+  // Structural SEO directives (canonicals, hreflang, robots/noindex, JSON-LD) -> wake mcp-seo-geo-agent.
+  const SEO_STRUCTURAL_REGEX =
+    /(rel=["']canonical|hreflang|noindex|application\/ld\+json|\balternates\s*:|\brobots\s*:\s*\{|\bcanonical\s*:|\bjsonLd\b|@context["']\s*:\s*["']https?:\/\/schema\.org)/;
+  // Basic page metadata (title/description/Head) -> QA smoke flag only, no specialist wake-up.
+  const SEO_BASIC_META_REGEX =
+    /(generateMetadata|export\s+const\s+metadata\b|<Head\b|useHead\s*\(|useSeoMeta\s*\()/;
   // Files that control routing, redirects, headers, or the root document for every page.
   const SEO_ROUTING_PATH_REGEX =
     /(^|\/)((middleware|proxy)\.[cm]?[jt]s|(next|nuxt|astro|svelte|remix)\.config\.[cm]?[jt]s|vercel\.json|netlify\.toml|_redirects|_headers|app\/(\[[^/]+\]\/)?layout\.[jt]sx?|i18n\/(routing|request)\.[jt]s)$/;
@@ -638,22 +1048,38 @@ function cmdRoute(cwd, files) {
   for (const f of normFiles) {
     const lower = f.toLowerCase();
     const normIdent = normalizeIdentifierPath(f);
+    const isSeoTextArtifact = /(^|\/)(robots\.txt|llms(-full)?\.txt)$/.test(lower);
+    const isTestFile = matchesAny(f, QA_TEST_PATTERNS);
 
     const isDoc =
-      lower.endsWith(".md") ||
-      lower.startsWith("docs/") ||
-      lower.endsWith(".txt") ||
-      lower === "license";
+      !isSeoTextArtifact &&
+      (lower.endsWith(".md") ||
+        lower.startsWith("docs/") ||
+        lower.endsWith(".txt") ||
+        lower === "license");
 
     if (!isDoc && riskNum < 1) {
       riskNum = 1;
     }
 
+    const isServerRouteHandler = /(^|\/)(route|\+server)\.[cm]?[jt]sx?$/.test(lower);
     const isPureUiPresentationPath =
+      !isServerRouteHandler &&
       /(^|\/)(components|views|screens|pages|widgets|layouts|ui)(\/|$)/.test(lower) &&
       !/(^|\/)(api|server|backend|domain|application|services|controllers|routes|workers|queues|middleware|ipc|src-tauri|electron)(\/|$)/.test(
         lower
       );
+
+    if (DEPENDENCY_MANIFEST_REGEX.test(f)) {
+      dependencyAuditRequired = true;
+      riskNum = Math.max(riskNum, 2);
+      reasons.push(
+        `Dependency manifest/lockfile (${f}) -> dependencyAuditRequired (run factory-gate.mjs check-deps for 7-day cooldown & anti-slopsquatting)`
+      );
+    }
+    if (isServerRouteHandler) {
+      riskNum = Math.max(riskNum, 2);
+    }
 
     // Tier 4 triggers: DB Migrations & Schema Cutovers
     if (
@@ -744,27 +1170,44 @@ function cmdRoute(cwd, files) {
     }
 
     // MCP / WebMCP = agent-facing auth surface (OAuth 2.1 + tool execution) -> Tier 3 + SecOps
-    if (/(^|\/)(mcp|webmcp)(\/|\.|$)/.test(lower)) {
+    if (!isTestFile && /(^|\/)(mcp|webmcp)(\/|\.|$)/.test(lower)) {
       riskNum = Math.max(riskNum, 3);
       specialists.add("mcp-seo-geo-agent");
       secopsRequired = true;
+      seoDomains.add("MCP");
       reasons.push(`MCP/WebMCP surface (${f}) -> Tier 3 + mcp-seo-geo-agent + secops`);
     }
 
     // SEO / GEO / ASO artifacts and routing controls -> Tier 2 + specialist; public render paths -> QA smoke flag only
     const isBackendApiPath = /(^|\/)(api|server|backend)(\/|$)/.test(lower);
-    if (
-      /(^|\/)(seo|geo|aso|fastlane)(\/|\.|$)/.test(lower) ||
-      /(robots\.txt|sitemap.*\.xml|llms(-full)?\.txt|manifest\.json|assetlinks\.json|apple-app-site-association)$/.test(
-        lower
-      ) ||
-      (!isBackendApiPath && SEO_ROUTING_PATH_REGEX.test(lower))
-    ) {
+    const isAsoPath =
+      /(^|\/)(aso|fastlane)(\/|\.|$)/.test(lower) ||
+      /(^|\/)(assetlinks\.json|apple-app-site-association)$/.test(lower);
+    const isGeoPath =
+      /(^|\/)geo(\/|\.|$)/.test(lower) || /(^|\/)llms(-full)?\.txt$/.test(lower);
+    const isSeoCorePath =
+      /(^|\/)(seo|metadata)(\/|\.|$)/.test(lower) ||
+      /(^|\/)(robots\.txt|sitemap[^/]*\.xml|manifest\.json|(robots|sitemap|manifest)\.[cm]?[jt]s)$/.test(lower);
+    const isSeoRoutingPath = !isBackendApiPath && SEO_ROUTING_PATH_REGEX.test(lower);
+
+    if (!isTestFile && (isAsoPath || isGeoPath || isSeoCorePath || isSeoRoutingPath)) {
       riskNum = Math.max(riskNum, 2);
       specialists.add("mcp-seo-geo-agent");
       seoRegressionCheck = true;
-      reasons.push(`SEO/ASO/routing-control path (${f}) -> mcp-seo-geo-agent + seoRegressionCheck`);
-    } else if (PUBLIC_RENDER_PATH_REGEX.test(lower) && !isDoc && !BACKEND_NON_PUBLIC_PATH_REGEX.test(lower)) {
+      if (isAsoPath) seoDomains.add("ASO");
+      if (isGeoPath) seoDomains.add("GEO");
+      if (isSeoCorePath) {
+        seoDomains.add("SEO");
+        if (/(^|\/)(robots|sitemap)/.test(lower)) seoDomains.add("GEO");
+      }
+      if (isSeoRoutingPath) {
+        seoDomains.add("SEO");
+        if (/(^|\/)(app\/(\[[^/]+\]\/)?layout\.[jt]sx?|i18n\/(routing|request)\.[jt]s)$/.test(lower)) {
+          seoDomains.add("GEO");
+        }
+      }
+      reasons.push(`SEO/GEO/ASO/routing-control path (${f}) -> mcp-seo-geo-agent + seoRegressionCheck`);
+    } else if (PUBLIC_RENDER_PATH_REGEX.test(lower) && !isDoc && !isTestFile && !BACKEND_NON_PUBLIC_PATH_REGEX.test(lower)) {
       seoRegressionCheck = true;
       reasons.push(`Public render path (${f}) -> seoRegressionCheck (no specialist)`);
     }
@@ -781,34 +1224,56 @@ function cmdRoute(cwd, files) {
       reasons.push(`Infra/CI/Container path (${f}) -> devops-k8s-cloudflare-sre`);
     }
 
-    // Inspect file content (if exists on disk) for sinks or financial/auth/tenancy identifiers
+    // Inspect code file content (skip docs and test files to avoid prose/assertion false positives)
     const absPath = join(cwd, f);
-    if (existsSync(absPath)) {
+    if (!isDoc && !isTestFile && existsSync(absPath)) {
       try {
         const st = statSync(absPath);
         if (st.isFile() && st.size < 512 * 1024) {
           const buf = readFileSync(absPath);
           if (!buf.includes(0)) {
             const content = buf.toString("utf8");
+            const hasUseServer = SERVER_ACTION_DIRECTIVE_REGEX.test(content);
+            const effectivePureUi = isPureUiPresentationPath && !hasUseServer;
+            if (hasUseServer) {
+              riskNum = Math.max(riskNum, 2);
+              reasons.push(`Server Action directive ("use server") in ${f} -> treated as server boundary (Tier >= 2)`);
+            }
             if (UI_SINK_REGEX.test(content)) {
               secopsRequired = true;
               riskNum = Math.max(riskNum, 2);
               reasons.push(`Untrusted input/execution sink detected in ${f} -> secopsRequired`);
+            }
+            if (DANGEROUS_EXEC_SQL_TLS_REGEX.test(content)) {
+              secopsRequired = true;
+              riskNum = Math.max(riskNum, 3);
+              specialists.add("core-backend-fintech");
+              reasons.push(
+                `Shell exec / raw unsafe SQL / disabled TLS verification pattern in ${f} -> Tier 3 + core-backend-fintech + secops`
+              );
             }
             if (UI_AGENT_BRIDGE_REGEX.test(content)) {
               secopsRequired = true;
               riskNum = Math.max(riskNum, 2);
               specialists.add("mcp-seo-geo-agent");
               specialists.add("cross-platform-ui");
+              seoDomains.add("MCP");
               reasons.push(
                 `UI agent bridge (UI SDK agent / WebMCP modelContext) in ${f} -> Tier 2 + mcp-seo-geo-agent + cross-platform-ui + secops`
               );
             }
-            if (SEO_METADATA_REGEX.test(content)) {
+            if (SEO_STRUCTURAL_REGEX.test(content)) {
               riskNum = Math.max(riskNum, 2);
               specialists.add("mcp-seo-geo-agent");
               seoRegressionCheck = true;
-              reasons.push(`SEO metadata/canonical/hreflang/JSON-LD emitted in ${f} -> mcp-seo-geo-agent`);
+              seoDomains.add("SEO");
+              if (/(application\/ld\+json|@context|jsonLd)/i.test(content)) {
+                seoDomains.add("GEO");
+              }
+              reasons.push(`Structural SEO directive (canonical/hreflang/noindex/JSON-LD) in ${f} -> mcp-seo-geo-agent`);
+            } else if (SEO_BASIC_META_REGEX.test(content)) {
+              seoRegressionCheck = true;
+              reasons.push(`Basic page metadata in ${f} -> seoRegressionCheck (no specialist)`);
             }
             if (HARD_SECURITY_FINTECH_REGEX.test(content)) {
               secopsRequired = true;
@@ -817,14 +1282,14 @@ function cmdRoute(cwd, files) {
               reasons.push(
                 `Hard FinTech/Auth/Tenancy/Concurrency symbols detected in ${f} -> Tier 3 + core-backend-fintech + secops`
               );
-            } else if (!isPureUiPresentationPath && SOFT_FINTECH_AUTH_REGEX.test(content)) {
+            } else if (!effectivePureUi && SOFT_FINTECH_AUTH_REGEX.test(content)) {
               secopsRequired = true;
               riskNum = Math.max(riskNum, 3);
               specialists.add("core-backend-fintech");
               reasons.push(
                 `Financial/Auth/Tenancy symbols in non-presentation path (${f}) -> Tier 3 + core-backend-fintech + secops`
               );
-            } else if (isPureUiPresentationPath && SOFT_FINTECH_AUTH_REGEX.test(content)) {
+            } else if (effectivePureUi && SOFT_FINTECH_AUTH_REGEX.test(content)) {
               reasons.push(
                 `Pure UI presentation path (${f}) suppressed false-positive Tier 3 escalation on display terms`
               );
@@ -856,6 +1321,8 @@ function cmdRoute(cwd, files) {
       secopsRequired,
       warRoomRequired,
       seoRegressionCheck,
+      ...(dependencyAuditRequired ? { dependencyAuditRequired } : {}),
+      ...(seoDomains.size > 0 ? { seoDomains: Array.from(seoDomains) } : {}),
       parallelQaSecopsAllowed: riskNum <= 2,
       singleSessionWorkerAllowed: riskNum <= 2,
       note: "Mechanical path/content floor only; orchestrator MUST elevate tier/specialists if business semantics touch money, auth, tenancy, or concurrency under neutral filenames.",
@@ -905,6 +1372,7 @@ async function cmdMap(cwd) {
   else if (existsSync(join(cwd, "package.json"))) detectedPm = "pnpm";
 
   let scriptsSummary = "";
+  const lifecycleHooksDetected = [];
   const pkgPath = join(cwd, "package.json");
   if (existsSync(pkgPath)) {
     try {
@@ -914,6 +1382,11 @@ async function cmdMap(cwd) {
         scriptsSummary = Object.entries(pkg.scripts)
           .map(([k, v]) => `  - \`${pm === "npm" ? `npm run ${k}` : `${pm} ${k}`}\`: \`${v}\``)
           .join("\n");
+        for (const hookName of ["preinstall", "install", "postinstall", "prepare", "prepublishOnly"]) {
+          if (typeof pkg.scripts[hookName] === "string" && pkg.scripts[hookName].trim()) {
+            lifecycleHooksDetected.push({ hook: hookName, command: pkg.scripts[hookName].trim() });
+          }
+        }
       }
     } catch { }
   }
@@ -927,6 +1400,16 @@ async function cmdMap(cwd) {
     "SECURITY_EVIDENCE_MATRIX.md",
   ].filter((f) => existsSync(join(cwd, f)));
 
+  const lifecycleSection =
+    lifecycleHooksDetected.length > 0
+      ? [
+        "",
+        "## 4. Supply-Chain Lifecycle Hooks Notice",
+        "> Inspect these package lifecycle scripts before running install/build on untrusted brownfield repos:",
+        ...lifecycleHooksDetected.map((h) => `  - \`${h.hook}\`: \`${h.command}\``),
+      ]
+      : [];
+
   const content = [
     "# Repository Map (Auto-Generated by `factory-gate.mjs map`)",
     `> Generated: ${new Date().toISOString()}`,
@@ -939,6 +1422,7 @@ async function cmdMap(cwd) {
     "## 2. Top-Level Directory Layout",
     ...topEntries,
     ...(scriptsSummary ? ["", "## 3. Root Package Scripts", scriptsSummary] : []),
+    ...lifecycleSection,
     "",
   ].join("\n");
 
@@ -951,6 +1435,7 @@ async function cmdMap(cwd) {
     status: "OK",
     path: ".orchestrator/REPO_MAP.md",
     entries: topEntries.length,
+    ...(lifecycleHooksDetected.length > 0 ? { lifecycleHooksDetected } : {}),
   };
   console.log(JSON.stringify(payload));
 }
@@ -963,7 +1448,8 @@ function walkWorkspaceFiles(cwd) {
   ]);
   const allowedExts = new Set([
     ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs",
-    ".py", ".rs", ".go", ".kt", ".java", ".swift", ".dart", ".sql", ".json", ".yaml", ".yml",
+    ".vue", ".svelte", ".astro", ".html",
+    ".py", ".rs", ".go", ".kt", ".java", ".swift", ".dart", ".sql", ".json", ".yaml", ".yml", ".toml", ".xml",
   ]);
 
   const files = [];
@@ -1015,6 +1501,14 @@ async function cmdImpact(cwd, targets) {
       .filter((s) => s.length >= 3)
   );
 
+  const tokenMatchers = Array.from(targetStems).map((token) => ({
+    token,
+    importRe: new RegExp(
+      `(?:from|import|require)\\s*\\(?['"\`][^'"\`]*${token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}[^'"\`]*['"\`]`,
+      "i"
+    ),
+  }));
+
   const testScores = new Map();
   const sourceScores = new Map();
 
@@ -1030,18 +1524,18 @@ async function cmdImpact(cwd, targets) {
     if (targetStems.has(stem)) {
       score += 20;
     }
-    for (const token of targetStems) {
+    for (const { token } of tokenMatchers) {
       if (lower.includes(token)) score += 6;
     }
 
     // Light import-graph & content token scan
     try {
       const content = readFileSync(join(cwd, f), "utf8");
-      for (const token of targetStems) {
-        const importRe = new RegExp(`(?:from|import|require)\\s*\\(?['"\`][^'"\`]*${token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}[^'"\`]*['"\`]`, "i");
+      const contentLower = content.toLowerCase();
+      for (const { token, importRe } of tokenMatchers) {
         if (importRe.test(content)) {
           score += 15;
-        } else if (content.toLowerCase().includes(token)) {
+        } else if (contentLower.includes(token)) {
           score += 3;
         }
       }
@@ -1176,20 +1670,24 @@ function parseTestCounts(output) {
     }
   }
 
-  // 3. Vitest / Jest summary line (`Tests  1 failed | 4 passed | 1 skipped` or `Tests: 1 failed, 4 passed, 5 total`)
+  // 3. Vitest / Jest summary lines (sum across monorepo packages when multiple `Tests:` summaries appear)
   if (!matched) {
-    const vitestJestLine = clean.match(/^\s*Tests:?\s+([^\r\n]+)/im);
-    if (vitestJestLine) {
-      const line = vitestJestLine[1];
-      const fM = line.match(/(\d+)\s+failed/i);
-      const pM = line.match(/(\d+)\s+passed/i);
-      const sM = line.match(/(\d+)\s+(?:skipped|pending|todo)/i);
-      if (fM || pM || sM) {
-        matched = true;
-        failed = Number(fM?.[1] || 0);
-        passed = Number(pM?.[1] || 0);
-        skipped = Number(sM?.[1] || 0);
+    const vitestJestMatches = Array.from(clean.matchAll(/^\s*Tests:?\s+([^\r\n]+)/gim));
+    if (vitestJestMatches.length > 0) {
+      let anyParsed = false;
+      for (const m of vitestJestMatches) {
+        const line = m[1];
+        const fM = line.match(/(\d+)\s+failed/i);
+        const pM = line.match(/(\d+)\s+passed/i);
+        const sM = line.match(/(\d+)\s+(?:skipped|pending|todo)/i);
+        if (fM || pM || sM) {
+          anyParsed = true;
+          failed += Number(fM?.[1] || 0);
+          passed += Number(pM?.[1] || 0);
+          skipped += Number(sM?.[1] || 0);
+        }
       }
+      if (anyParsed) matched = true;
     }
   }
 
@@ -1295,6 +1793,16 @@ function cmdQaRun(cwd, opts) {
   if (!opts.task) failClosed("MISSING_QA_TASK_ID", { usage: "--task <task-id> --cmd \"<command>\"" });
   if (!opts.cmd) failClosed("MISSING_QA_COMMAND", { usage: "--task <task-id> --cmd \"<command>\"" });
 
+  // Prevent exit-code masking (e.g. `|| true`, `; exit 0`, or piping stdout into head/tail)
+  const EXIT_MASK_OR_RE = /\|\|\s*(?:true|exit\s+0|:)\b|(?:;|&&)\s*exit\s+0\s*$/i;
+  const OUTPUT_PIPE_MASK_RE = /\|\s*(?:head|tail|cat|more|less|Select-Object|Out-Null)\b/i;
+  if (EXIT_MASK_OR_RE.test(opts.cmd) || OUTPUT_PIPE_MASK_RE.test(opts.cmd)) {
+    failClosed("MASKED_EXIT_CODE_COMMAND", {
+      command: opts.cmd,
+      hint: "Never mask test runner exit codes with `|| true`, `exit 0`, or stdout pipes (`| head`/`| tail`). `qa-run` automatically compresses output to <= 40 lines while preserving raw.log.",
+    });
+  }
+
   const taskId = sanitizeSegment(opts.task);
   const runId = sanitizeSegment(
     opts.runId || `RUN-${new Date().toISOString().replace(/[-:T.Z]/g, "").slice(0, 14)}`
@@ -1362,6 +1870,20 @@ function cmdQaRun(cwd, opts) {
         },
       ]
       : [];
+
+  if (counts.skipped > 0 && tierNum >= 2) {
+    secondaryConditions.push("skipped_tests_present");
+    if (primaryStatus === "PASS" && counts.passed === 0 && !opts.allowZeroTests) {
+      primaryStatus = "FAIL";
+      confidence = "low";
+      confidenceRationale =
+        "0 tests passed while discovered tests were skipped; skipped tests never establish PASS.";
+      failures.push({
+        classification: "test_defect",
+        summary: `0 passed, ${counts.skipped} skipped — skipped tests cannot satisfy Tier ${tierNum} verification.`,
+      });
+    }
+  }
 
   if (primaryStatus === "PASS" && tierNum >= 2 && counts.unique_tests_executed === 0 && !opts.allowZeroTests) {
     if (explicitZeroTests) {
@@ -1494,13 +2016,528 @@ function cmdQaRun(cwd, opts) {
   );
 }
 
+function normalizeErrorSignature(sig) {
+  return String(sig || "")
+    .trim()
+    .replace(/\b\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?Z?\b/g, "<TS>")
+    .replace(/\b0x[0-9a-fA-F]+\b/g, "<HEX>")
+    .replace(/\s+/g, " ")
+    .slice(0, 300);
+}
+
+function cmdAttempt(cwd, opts) {
+  if (!opts.lineage) {
+    failClosed("MISSING_LINEAGE_ID", {
+      usage:
+        "node .opencode/scripts/factory-gate.mjs attempt --lineage <id> [--signature \"<sig>\"] [--action \"<summary>\"] [--new-cycle --reason \"<why>\"] [--status]",
+    });
+  }
+
+  const lineageId = sanitizeSegment(opts.lineage);
+  const stateDir = join(cwd, ".orchestrator", "state");
+  mkdirSync(stateDir, { recursive: true });
+  const lineagePath = join(stateDir, `lineage-${lineageId}.json`);
+
+  let state = {
+    schemaVersion: "1.0",
+    lineageId,
+    cycle: 1,
+    maxCycles: 2,
+    maxPerCycle: 3,
+    maxTotalAttempts: 6,
+    revisedCycleReason: null,
+    updatedAt: new Date().toISOString(),
+    attempts: [],
+  };
+
+  if (existsSync(lineagePath)) {
+    try {
+      const parsed = JSON.parse(readFileSync(lineagePath, "utf8"));
+      if (parsed && Array.isArray(parsed.attempts)) {
+        state = { ...state, ...parsed };
+      }
+    } catch { /* ignore corrupt lineage file and reinitialize */ }
+  }
+
+  if (opts.statusOnly) {
+    const inCycle = state.attempts.filter((a) => a.cycle === state.cycle).length;
+    console.log(
+      JSON.stringify({
+        status: "OK",
+        lineageId,
+        cycle: state.cycle,
+        attemptsInCurrentCycle: inCycle,
+        totalAttempts: state.attempts.length,
+        maxPerCycle: state.maxPerCycle,
+        maxTotalAttempts: state.maxTotalAttempts,
+        revisedCycleReason: state.revisedCycleReason,
+        recentAttempts: state.attempts.slice(-6),
+      })
+    );
+    return;
+  }
+
+  if (opts.newCycle) {
+    const reason = String(opts.reason || "").trim();
+    if (!reason) {
+      failClosed("MISSING_NEW_CYCLE_REASON", {
+        hint: "Pass --reason \"<materially-revised-approach>\" when authorizing the single revised cycle.",
+      });
+    }
+    if (state.cycle >= state.maxCycles) {
+      console.log(
+        JSON.stringify({
+          status: "HALT_ESCALATE",
+          reason: "MAX_REVISED_CYCLES_EXCEEDED",
+          lineageId,
+          cycle: state.cycle,
+          totalAttempts: state.attempts.length,
+          hint: "Constitution permits at most 1 materially revised cycle (max 2 cycles / 6 attempts total). Escalate to the user.",
+          recentAttempts: state.attempts.slice(-6),
+        })
+      );
+      return;
+    }
+    state.cycle += 1;
+    state.revisedCycleReason = reason;
+    state.updatedAt = new Date().toISOString();
+    writeFileSync(lineagePath, `${JSON.stringify(state, null, 2)}\n`, "utf8");
+    console.log(
+      JSON.stringify({
+        status: "ALLOW",
+        event: "NEW_CYCLE_AUTHORIZED",
+        lineageId,
+        cycle: state.cycle,
+        revisedCycleReason: reason,
+        totalAttempts: state.attempts.length,
+        remainingInCycle: state.maxPerCycle,
+        remainingInLineage: Math.max(0, state.maxTotalAttempts - state.attempts.length),
+      })
+    );
+    return;
+  }
+
+  if (!opts.signature) {
+    failClosed("MISSING_FAILURE_SIGNATURE", {
+      hint: "Pass --signature \"<concise-error-signature>\" (or --status to inspect without recording).",
+    });
+  }
+
+  const normSig = normalizeErrorSignature(opts.signature);
+  const sigHash = sha256(normSig).slice(0, 16);
+  const actionText = String(opts.action || "").trim();
+
+  if (state.attempts.length >= state.maxTotalAttempts) {
+    console.log(
+      JSON.stringify({
+        status: "HALT_ESCALATE",
+        reason: "LINEAGE_LIMIT_REACHED",
+        lineageId,
+        cycle: state.cycle,
+        totalAttempts: state.attempts.length,
+        maxTotalAttempts: state.maxTotalAttempts,
+        hint: "Hard limit of 6 repair attempts per task lineage reached. Stop mutating code and escalate to the user with Option A / Option B.",
+        recentAttempts: state.attempts.slice(-6),
+      })
+    );
+    return;
+  }
+
+  const sameSigInCycle = state.attempts.filter(
+    (a) => a.cycle === state.cycle && a.signatureHash === sigHash
+  ).length;
+  const totalInCycle = state.attempts.filter((a) => a.cycle === state.cycle).length;
+
+  if (sameSigInCycle >= state.maxPerCycle || totalInCycle >= state.maxPerCycle) {
+    console.log(
+      JSON.stringify({
+        status: "HALT_ESCALATE",
+        reason: "CYCLE_LIMIT_REACHED",
+        lineageId,
+        cycle: state.cycle,
+        attemptsInCurrentCycle: totalInCycle,
+        sameSignatureInCycle: sameSigInCycle,
+        totalAttempts: state.attempts.length,
+        canAuthorizeRevisedCycle: state.cycle < state.maxCycles,
+        hint:
+          state.cycle < state.maxCycles
+            ? "3 attempts exhausted in Cycle 1. Either escalate to the user OR have architect-orchestrator authorize 1 materially revised approach via `--new-cycle --reason \"...\"`."
+            : "Cycle 2 exhausted. Stop mutating code and escalate to the user.",
+        recentAttempts: state.attempts.slice(-6),
+      })
+    );
+    return;
+  }
+
+  const duplicateActionWarning =
+    Boolean(actionText) &&
+    state.attempts.some((a) => a.action && a.action.toLowerCase() === actionText.toLowerCase());
+
+  const entry = {
+    n: state.attempts.length + 1,
+    cycle: state.cycle,
+    signature: normSig,
+    signatureHash: sigHash,
+    action: actionText || null,
+    timestamp: new Date().toISOString(),
+  };
+  state.attempts.push(entry);
+  state.updatedAt = entry.timestamp;
+  writeFileSync(lineagePath, `${JSON.stringify(state, null, 2)}\n`, "utf8");
+
+  const nextInCycle = totalInCycle + 1;
+  console.log(
+    JSON.stringify({
+      status: "ALLOW",
+      lineageId,
+      attemptNumber: entry.n,
+      cycle: state.cycle,
+      attemptInCycle: nextInCycle,
+      remainingInCycle: state.maxPerCycle - nextInCycle,
+      remainingInLineage: state.maxTotalAttempts - entry.n,
+      ...(nextInCycle === state.maxPerCycle ? { lastAttemptInCycle: true } : {}),
+      ...(duplicateActionWarning
+        ? {
+          warning: "DUPLICATE_ACTION_DETECTED",
+          hint: "This exact repair action was already attempted earlier in this lineage; choose a materially different hypothesis.",
+        }
+        : {}),
+      previousAttempts: state.attempts.slice(0, -1).slice(-4),
+    })
+  );
+}
+
+function cleanSemverSpec(rawVer) {
+  const s = String(rawVer || "").trim();
+  if (
+    !s ||
+    s === "*" ||
+    s === "latest" ||
+    s.startsWith("workspace:") ||
+    s.startsWith("file:") ||
+    s.startsWith("link:") ||
+    s.startsWith("portal:") ||
+    s.startsWith("git+") ||
+    s.startsWith("http:") ||
+    s.startsWith("https:")
+  ) {
+    return null;
+  }
+  const m = s.match(/(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)/);
+  return m ? m[1] : "latest";
+}
+
+function parsePkgArg(spec) {
+  const raw = String(spec || "").trim();
+  if (!raw) return null;
+  let ecosystem = "npm";
+  let rest = raw;
+  const ecoMatch = raw.match(/^(npm|pypi|cargo):(.+)$/i);
+  if (ecoMatch) {
+    ecosystem = ecoMatch[1].toLowerCase();
+    rest = ecoMatch[2];
+  }
+  let name = rest;
+  let version = "latest";
+  const atIdx = rest.lastIndexOf("@");
+  if (atIdx > 0) {
+    name = rest.slice(0, atIdx);
+    version = cleanSemverSpec(rest.slice(atIdx + 1)) || "latest";
+  }
+  return { ecosystem, name, version, source: "cli" };
+}
+
+function collectChangedDepsFromGit(cwd) {
+  const state = getTreeState(cwd, "check-deps");
+  const diffBase = state.head === "UNBORN_HEAD" ? EMPTY_TREE_HASH : "HEAD";
+  const candidateFiles = Array.from(
+    new Set([...Object.keys(state.trackedDiffHashes), ...Object.keys(state.untrackedHashes)])
+  );
+
+  const deps = [];
+  const seen = new Set();
+  const pushDep = (ecosystem, name, rawVer, file) => {
+    const ver = cleanSemverSpec(rawVer);
+    if (!ver || !name) return;
+    const key = `${ecosystem}:${name}@${ver}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    deps.push({ ecosystem, name, version: ver, source: file });
+  };
+
+  for (const f of candidateFiles) {
+    const abs = join(cwd, f);
+    if (!existsSync(abs)) continue;
+    const lower = f.toLowerCase();
+    if (!/(^|\/)(package\.json|pyproject\.toml|cargo\.toml)$/.test(lower)) continue;
+
+    let addedLines = [];
+    if (f in state.untrackedHashes) {
+      addedLines = readFileSync(abs, "utf8").split(/\r?\n/);
+    } else {
+      const patch = `${runGit(["diff", "-U0", diffBase, "--", f], cwd)}\n${runGit(["diff", "--cached", "-U0", diffBase, "--", f], cwd)}`;
+      addedLines = parseAddedLinesFromUnifiedDiff(patch).map((e) => e.text);
+    }
+
+    if (lower.endsWith("package.json")) {
+      let pkgJson = null;
+      try {
+        pkgJson = JSON.parse(readFileSync(abs, "utf8"));
+      } catch { /* ignore malformed package.json during diff parse */ }
+      const allowedDeps = {
+        ...(pkgJson?.dependencies || {}),
+        ...(pkgJson?.devDependencies || {}),
+        ...(pkgJson?.optionalDependencies || {}),
+      };
+      for (const line of addedLines) {
+        const m = line.match(/^\s*"([^"]+)"\s*:\s*"([^"]+)"/);
+        if (m && m[1] in allowedDeps && allowedDeps[m[1]] === m[2]) {
+          pushDep("npm", m[1], m[2], f);
+        }
+      }
+    } else if (lower.endsWith("cargo.toml")) {
+      for (const line of addedLines) {
+        const simple = line.match(/^\s*([A-Za-z0-9_-]+)\s*=\s*"([^"]+)"/);
+        const table = line.match(/^\s*([A-Za-z0-9_-]+)\s*=\s*\{[^}]*\bversion\s*=\s*"([^"]+)"/);
+        if (
+          simple &&
+          !["name", "version", "edition", "rust-version", "license", "description", "resolver"].includes(simple[1])
+        ) {
+          pushDep("cargo", simple[1], simple[2], f);
+        } else if (table && !/\b(?:path|git)\s*=/.test(line)) {
+          pushDep("cargo", table[1], table[2], f);
+        }
+      }
+    } else if (lower.endsWith("pyproject.toml")) {
+      for (const line of addedLines) {
+        const pep621 = line.match(/^\s*"([A-Za-z0-9_.-]+)(?:\[[^\]]+\])?\s*(?:==|>=|~=|\^)\s*([0-9][^";\s]*)"/);
+        if (pep621) {
+          pushDep("pypi", pep621[1], pep621[2], f);
+        }
+      }
+    }
+  }
+
+  return deps;
+}
+
+async function fetchJsonWithTimeout(url, timeoutMs = 8000) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, {
+      signal: ctrl.signal,
+      headers: {
+        Accept: "application/json",
+        "User-Agent": "opencode-factory-gate/3.4 (supply-chain-cooldown-check)",
+      },
+    });
+    if (res.status === 404) {
+      return { notFound: true };
+    }
+    if (!res.ok) {
+      return { networkError: `HTTP_${res.status}` };
+    }
+    const data = await res.json();
+    return { data };
+  } catch (err) {
+    return { networkError: err instanceof Error ? err.message : String(err) };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function verifySingleDepRegistry(dep) {
+  const COOLDOWN_DAYS = 7;
+  const nowMs = Date.now();
+
+  if (dep.ecosystem === "npm") {
+    const encoded = dep.name.startsWith("@")
+      ? `@${encodeURIComponent(dep.name.slice(1))}`
+      : encodeURIComponent(dep.name);
+    const res = await fetchJsonWithTimeout(`https://registry.npmjs.org/${encoded}`);
+    if (res.notFound) return { ...dep, verdict: "PHANTOM_NOT_FOUND" };
+    if (res.networkError) return { ...dep, verdict: "OFFLINE", error: res.networkError };
+
+    const timeMap = res.data?.time || {};
+    const resolvedVer =
+      dep.version === "latest" ? res.data?.["dist-tags"]?.latest : dep.version;
+    const pubIso = resolvedVer ? timeMap[resolvedVer] : null;
+    if (!pubIso) {
+      return {
+        ...dep,
+        resolvedVersion: resolvedVer || null,
+        verdict: "VERSION_NOT_FOUND",
+      };
+    }
+    const ageDays = Number(((nowMs - Date.parse(pubIso)) / 86400000).toFixed(2));
+    const pkgCreatedIso = timeMap.created || pubIso;
+    const pkgCreatedAgeDays = Number(((nowMs - Date.parse(pkgCreatedIso)) / 86400000).toFixed(2));
+    return {
+      ...dep,
+      resolvedVersion: resolvedVer,
+      publishedAt: pubIso,
+      ageDays,
+      newlyRegisteredPackageWarning: pkgCreatedAgeDays < 30,
+      verdict: ageDays >= COOLDOWN_DAYS ? "PASS" : "COOLDOWN_VIOLATION",
+    };
+  }
+
+  if (dep.ecosystem === "pypi") {
+    const res = await fetchJsonWithTimeout(`https://pypi.org/pypi/${encodeURIComponent(dep.name)}/json`);
+    if (res.notFound) return { ...dep, verdict: "PHANTOM_NOT_FOUND" };
+    if (res.networkError) return { ...dep, verdict: "OFFLINE", error: res.networkError };
+
+    const resolvedVer = dep.version === "latest" ? res.data?.info?.version : dep.version;
+    const files = resolvedVer ? res.data?.releases?.[resolvedVer] : null;
+    const pubIso = Array.isArray(files) && files[0]?.upload_time_iso_8601 ? files[0].upload_time_iso_8601 : null;
+    if (!pubIso) {
+      return { ...dep, resolvedVersion: resolvedVer || null, verdict: "VERSION_NOT_FOUND" };
+    }
+    const ageDays = Number(((nowMs - Date.parse(pubIso)) / 86400000).toFixed(2));
+    return {
+      ...dep,
+      resolvedVersion: resolvedVer,
+      publishedAt: pubIso,
+      ageDays,
+      verdict: ageDays >= COOLDOWN_DAYS ? "PASS" : "COOLDOWN_VIOLATION",
+    };
+  }
+
+  if (dep.ecosystem === "cargo") {
+    const res = await fetchJsonWithTimeout(`https://crates.io/api/v1/crates/${encodeURIComponent(dep.name)}`);
+    if (res.notFound) return { ...dep, verdict: "PHANTOM_NOT_FOUND" };
+    if (res.networkError) return { ...dep, verdict: "OFFLINE", error: res.networkError };
+
+    const versions = Array.isArray(res.data?.versions) ? res.data.versions : [];
+    const resolvedVer = dep.version === "latest" ? res.data?.crate?.max_stable_version || res.data?.crate?.max_version : dep.version;
+    const verEntry = versions.find((v) => v.num === resolvedVer);
+    if (!verEntry?.created_at) {
+      return { ...dep, resolvedVersion: resolvedVer || null, verdict: "VERSION_NOT_FOUND" };
+    }
+    const ageDays = Number(((nowMs - Date.parse(verEntry.created_at)) / 86400000).toFixed(2));
+    const crateCreated = res.data?.crate?.created_at || verEntry.created_at;
+    const pkgCreatedAgeDays = Number(((nowMs - Date.parse(crateCreated)) / 86400000).toFixed(2));
+    return {
+      ...dep,
+      resolvedVersion: resolvedVer,
+      publishedAt: verEntry.created_at,
+      ageDays,
+      newlyRegisteredPackageWarning: pkgCreatedAgeDays < 30,
+      verdict: ageDays >= COOLDOWN_DAYS ? "PASS" : "COOLDOWN_VIOLATION",
+    };
+  }
+
+  return { ...dep, verdict: "UNSUPPORTED_ECOSYSTEM" };
+}
+
+async function cmdCheckDeps(cwd, opts) {
+  let cveApproved = null;
+  if (opts.cveApproved) {
+    const cve = String(opts.cveApproved).trim();
+    if (!/^(?:CVE-\d{4}-\d{4,}|GHSA-[a-z0-9]{4}-[a-z0-9]{4}-[a-z0-9]{4})$/i.test(cve)) {
+      failClosed("INVALID_CVE_APPROVAL_ID", {
+        provided: cve,
+        expected: "Valid CVE-YYYY-NNNN or GHSA-xxxx-xxxx-xxxx identifier explicitly approved by the user.",
+      });
+    }
+    cveApproved = cve.toUpperCase();
+  }
+
+  const explicitSpecs = (opts.pkgs || [])
+    .flatMap((p) => String(p).split(","))
+    .map((p) => parsePkgArg(p))
+    .filter(Boolean);
+  const targets = explicitSpecs.length > 0 ? explicitSpecs : collectChangedDepsFromGit(cwd);
+
+  if (targets.length === 0) {
+    console.log(
+      JSON.stringify({
+        status: "PASS",
+        checkedCount: 0,
+        note: "No added or upgraded third-party dependencies detected in manifests.",
+        packages: [],
+      })
+    );
+    return;
+  }
+
+  if (opts.offline) {
+    console.log(
+      JSON.stringify({
+        status: "OFFLINE_UNVERIFIED",
+        checkedCount: targets.length,
+        note: "Offline mode requested; verify 7-day release-age cooldown and registry existence before release.",
+        packages: targets,
+      })
+    );
+    return;
+  }
+
+  const results = [];
+  for (const dep of targets) {
+    results.push(await verifySingleDepRegistry(dep));
+  }
+
+  const phantom = results.filter((r) => r.verdict === "PHANTOM_NOT_FOUND" || r.verdict === "VERSION_NOT_FOUND");
+  if (phantom.length > 0) {
+    failClosed("SLOPSQUAT_OR_PHANTOM_PACKAGE", {
+      phantomPackages: phantom,
+      results,
+      hint: "Package or version does not exist in official registry (hallucinated API/package or slopsquatting risk).",
+    });
+  }
+
+  const cooldownViolations = results.filter((r) => r.verdict === "COOLDOWN_VIOLATION");
+  if (cooldownViolations.length > 0 && !cveApproved) {
+    failClosed("SEVEN_DAY_COOLDOWN_VIOLATION", {
+      cooldownViolations,
+      results,
+      hint: "7-Day Dependency Release-Age Cooldown requires packages to be published >= 7 days ago unless user-approved for an urgent CVE (--cve-approved CVE-YYYY-NNNN).",
+    });
+  }
+
+  const offlineItems = results.filter((r) => r.verdict === "OFFLINE");
+  if (offlineItems.length > 0) {
+    console.log(
+      JSON.stringify({
+        status: "OFFLINE_UNVERIFIED",
+        checkedCount: results.length,
+        offlineCount: offlineItems.length,
+        packages: results,
+        hint: "Registry unreachable in current environment; verify 7-day cooldown in CI or networked shell before release.",
+      })
+    );
+    return;
+  }
+
+  const newlyRegistered = results.filter((r) => r.newlyRegisteredPackageWarning);
+  console.log(
+    JSON.stringify({
+      status: "PASS",
+      checkedCount: results.length,
+      ...(cveApproved ? { cveApprovedOverride: cveApproved } : {}),
+      ...(newlyRegistered.length > 0
+        ? {
+          slopsquattingReviewWarning: newlyRegistered.map((r) => `${r.ecosystem}:${r.name}`),
+          hint: "Package itself was first created < 30 days ago; verify publisher provenance against slopsquatting.",
+        }
+        : {}),
+      packages: results,
+    })
+  );
+}
+
 async function main() {
   const args = process.argv.slice(2);
   const sub = args[0];
   let cwd = process.cwd();
   let id = "latest";
   let resetDiff = false;
+  const verifyOpts = { planFile: null, strictScope: false };
   const qaOpts = {};
+  const attemptOpts = { lineage: null, signature: null, action: null, newCycle: false, reason: null, statusOnly: false };
+  const depOpts = { pkgs: [], cveApproved: null, offline: false };
   const rest = [];
 
   for (let i = 1; i < args.length; i++) {
@@ -1510,6 +2547,10 @@ async function main() {
       id = args[++i];
     } else if (args[i] === "--reset-diff") {
       resetDiff = true;
+    } else if (args[i] === "--plan" && args[i + 1]) {
+      verifyOpts.planFile = args[++i];
+    } else if (args[i] === "--strict-scope") {
+      verifyOpts.strictScope = true;
     } else if (args[i] === "--task" && args[i + 1]) {
       qaOpts.task = args[++i];
     } else if (args[i] === "--cmd" && args[i + 1]) {
@@ -1522,6 +2563,24 @@ async function main() {
       qaOpts.runId = args[++i];
     } else if (args[i] === "--allow-zero-tests") {
       qaOpts.allowZeroTests = true;
+    } else if (args[i] === "--lineage" && args[i + 1]) {
+      attemptOpts.lineage = args[++i];
+    } else if (args[i] === "--signature" && args[i + 1]) {
+      attemptOpts.signature = args[++i];
+    } else if (args[i] === "--action" && args[i + 1]) {
+      attemptOpts.action = args[++i];
+    } else if (args[i] === "--new-cycle") {
+      attemptOpts.newCycle = true;
+    } else if (args[i] === "--reason" && args[i + 1]) {
+      attemptOpts.reason = args[++i];
+    } else if (args[i] === "--status") {
+      attemptOpts.statusOnly = true;
+    } else if (args[i] === "--pkg" && args[i + 1]) {
+      depOpts.pkgs.push(args[++i]);
+    } else if (args[i] === "--cve-approved" && args[i + 1]) {
+      depOpts.cveApproved = args[++i];
+    } else if (args[i] === "--offline") {
+      depOpts.offline = true;
     } else {
       rest.push(args[i]);
     }
@@ -1534,7 +2593,13 @@ async function main() {
     if (!agent) {
       failClosed("MISSING_AGENT_ID");
     }
-    cmdVerify(cwd, agent, id);
+    cmdVerify(cwd, agent, id, verifyOpts);
+  } else if (sub === "scan-diff") {
+    cmdScanDiff(cwd);
+  } else if (sub === "attempt") {
+    cmdAttempt(cwd, attemptOpts);
+  } else if (sub === "check-deps") {
+    await cmdCheckDeps(cwd, depOpts);
   } else if (sub === "route") {
     cmdRoute(cwd, rest);
   } else if (sub === "map") {

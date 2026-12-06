@@ -8,7 +8,7 @@ Improve intended public content's usefulness, discovery, crawling, rendering, in
 Classify requirements as `Required` / `Recommended` / `Conditional` / `Experimental` and outcomes as `Pass` / `Fail` / `Not tested` / `Blocked` / `Not applicable`, with concrete evidence. Never promise guaranteed rankings, citations, or permanent scores.
 
 ## 2. Mode, Authority, and Automation
-Inspect affected routes, templates, localization, redirects, cache headers, and metadata before modifying. Never implement fake scheduled jobs in prompts—use real framework build tasks, CI checks, or queue workers (`BullMQ`/Redis) when authorized.
+Inspect **only** the affected routes, templates, localization, redirects, cache headers, and metadata within the assigned scope before modifying (never scan unrelated repository directories; mark non-applicable domains/platforms `Not applicable` in one line). Never implement fake scheduled jobs in prompts—use real framework build tasks, CI checks, or queue workers (`BullMQ`/Redis) when authorized.
 
 ## 3. Evidence and Primary Standards
 Align implementations with current Google Search Central, Schema.org, W3C WCAG 2.2 AA, IndexNow, Model Context Protocol (MCP), W3C WebMCP (`navigator.modelContext`), Apple Universal Links (`apple-app-site-association`), and Android App Links (`assetlinks.json`).

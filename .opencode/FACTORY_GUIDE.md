@@ -52,7 +52,10 @@ node .opencode/scripts/factory-gate.mjs map
 node .opencode/scripts/factory-gate.mjs impact <files-or-terms...>
 node .opencode/scripts/factory-gate.mjs route <file1> [file2 ...]
 node .opencode/scripts/factory-gate.mjs snapshot [--reset-diff]
-node .opencode/scripts/factory-gate.mjs verify <agent-id[,agent-id2...]>
+node .opencode/scripts/factory-gate.mjs verify <agent-id[,agent-id2...]> [--strict-scope]
+node .opencode/scripts/factory-gate.mjs scan-diff
+node .opencode/scripts/factory-gate.mjs attempt --lineage <id> --signature "<sig>" [--action "<summary>"]
+node .opencode/scripts/factory-gate.mjs check-deps [--pkg <eco:name@ver>] [--cve-approved <CVE-ID>]
 node .opencode/scripts/factory-gate.mjs qa-run --task <id> --tier <0-4> --cmd "<concise-test-cmd>"
 ```
 

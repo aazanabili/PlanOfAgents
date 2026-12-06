@@ -18,8 +18,14 @@ Use this reference when auditing Backend APIs, PostgreSQL, Redis, Vector DBs, Fi
   - *Required Control:* Lock the idempotency key in Redis/DB (`NX`), compare the canonical payload hash, reject payload mismatches with `422/409`, and fence stale workers with monotonic tokens.
 - **Webhook Replay & Forgery:** Does the webhook handler verify the raw unparsed body with timing-safe HMAC, enforce timestamp skew bounds, and deduplicate the provider `event_id` atomically before applying financial effects?
 
-## 3. AI, LLM & MCP/WebMCP Protocol Attack Classes
+## 3. AI, LLM & MCP/WebMCP Protocol Attack Classes (OWASP Agentic Top 10)
 
-- **Indirect Prompt Injection to Tool Execution:** Can untrusted external content (emails, web pages, uploaded documents, database records, user comments) read by an agent or RAG pipeline inject instructions that trigger state-changing MCP/WebMCP tools or exfiltrate data via outbound URLs/images?
+- **Indirect Prompt Injection to Tool Execution (`ASI01` / `ASI02`):** Can untrusted external content (emails, web pages, uploaded documents, database records, user comments, GitHub issues, error logs) read by an agent or RAG pipeline inject instructions that trigger state-changing MCP/WebMCP tools or exfiltrate data via outbound URLs/images?
   - *Required Control:* Treat all retrieved data as untrusted; enforce deterministic server-side authorization on every MCP tool call; require explicit human-in-the-loop confirmation for sensitive/financial/destructive tool invocations.
+- **MCP Tool Poisoning, Description Injection & Rug-Pulls (`ASI04`):** Does the system connect to unpinned third-party MCP servers whose tool descriptions/schemas could embed hidden prompt-injection directives or mutate after approval ("rug-pull")?
+  - *Required Control:* Pin and review MCP server versions/digests, sanitize/bound external tool metadata, and isolate MCP processes with minimal filesystem/network/env privileges.
+- **Memory/Context Poisoning & Rules-File Backdoors (`ASI06`):** Can untrusted inputs persist adversarial instructions into long-term agent memory, RAG stores, or workspace rule files (including hidden Unicode Tag `U+E0000..U+E007F` or Trojan Bidi overrides)?
+  - *Required Control:* Tenant-scope and schema-validate persistent agent memory, scan configuration/rule files via `factory-mode.mjs doctor` / `factory-gate.mjs scan-diff`, and never execute untrusted repository `preinstall`/`postinstall` hooks blindly.
+- **Slopsquatting / HalluSquatting Supply Chain (`ASI04`):** Were newly added packages verified to exist with established provenance and `>= 7` days release age (`factory-gate.mjs check-deps`) rather than hallucinated package names?
+
 

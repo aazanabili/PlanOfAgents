@@ -18,7 +18,7 @@ your-project/
     ├── agents/              <-- الوكلاء الـ 10 المتخصصون بصلاحيات دقيقة
     ├── commands/            <-- الأوامر الـ 11 الجاهزة (/new-project, /adopt, /feature, ...)
     ├── rules/               <-- السياسات المرجعية التفصيلية (تُقرأ عند التدقيق دون ضغط توكن دائم)
-    ├── skills/              <-- المهارات الـ 7 المتخصصة (تُحمَّل عند الحاجة فقط)
+    ├── skills/              <-- المهارات الـ 8 المتخصصة (تُحمَّل عند الحاجة فقط)
     └── scripts/
         ├── factory-mode.mjs <-- إدارة الموديلات يدوياً + الوضع المخفي في Git + الفحص الصحي (doctor)
         └── factory-gate.mjs <-- خريطة الريبو + نطاق التأثير + التوجيه + بوابة Git + Fast-QA
@@ -324,13 +324,13 @@ node .opencode/scripts/factory-mode.mjs doctor
 2. **الدفتر الثاني — Decision Ledger (التوجيه الميكانيكي بـ 0 توكن):**
    - `factory-gate.mjs route` يفحص المسارات والمحتوى برمجيًا ويحدد مستوى المخاطرة (`Tier 0–4`) والمتخصصين المطلوبين فقط:
      - مهام `Tier 0–1` أو `Tier 2` البسيطة (`SPECIALISTS: NONE`) تذهب **مباشرة للخطة ثم المنفّذ** دون استيقاظ أي متخصص استشاري.
-     - أسماء واجهات عرض مثل `InvoiceBadge.tsx` لا ترفع إنذار FinTech كاذب، ومسارات `apps/api/src/routes/...` لا ترفع إنذار SEO كاذب.
+     - أسماء واجهات عرض مثل `InvoiceBadge.tsx` لا ترفع إنذار FinTech كاذب، ومسارات `apps/api/src/routes/...` أو التوثيق/الاختبارات أو الميتاداتا الأساسية لا ترفع إنذار SEO كاذب؛ كما يمرّر المنسّق `ACTIVE_DOMAINS` لـ `mcp-seo-geo-agent` مع قواعد مدمجة لتسريع التنفيذ دون فقدان أي معيار.
    - إذا اتفق الجميع في Round 1 (`APPROVED` + `CONFLICTS: NONE`) يُمنع Round 2 تمامًا.
 3. **الدفتر الثالث — Verification Ledger (بوابة Git الصارمة + Fast-QA):**
    - قبل استدعاء أي وكيل: `factory-gate.mjs snapshot` (يحفظ بصمة SHA-256 لكل تغيير حالي).
-   - بعد انتهاء الوكيل: `factory-gate.mjs verify <agent-id>` يكتشف أي تعديل خارج ملكية الوكيل (`OWNERSHIP_VIOLATION`) أو أي commit خفي (`SILENT_COMMIT_DETECTED`)، ويحفظ التغييرات المعتمدة في `.orchestrator/state/last-diff.patch`.
-   - `qa-test-assurance` و`secops-auditor` يبدآن من `last-diff.patch` مباشرة، وأمر `qa-run` يضغط مخرجات الاختبار الضخمة في ملخص **≤ 40 سطرًا** مع حفظ السجل الكامل في `raw.log`.
-   - **قواطع الدائرة:** بحد أقصى **3 محاولات إصلاح لكل دورة** لنفس الخطأ (و6 كحد أقصى عبر دورة مراجعة واحدة من `O0`) حتى لا يدخل الوكلاء في حلقة لا نهائية تحرق التوكن.
+   - بعد انتهاء الوكيل: `factory-gate.mjs verify <agent-id> [--strict-scope]` يكتشف أي تعديل خارج ملكية الوكيل (`OWNERSHIP_VIOLATION`) أو أي commit خفي (`SILENT_COMMIT_DETECTED`) أو تسريب أسرار / محارف Unicode خفية / اختصارات كسولة (`DIFF_HYGIENE_VIOLATION`) أو تمدد نطاق (`SCOPE_CREEP_VIOLATION`)، ويحفظ التغييرات المعتمدة في `.orchestrator/state/last-diff.patch`.
+   - `qa-test-assurance` (من العقود ومعايير القبول أولًا ثم `last-diff.patch`) و`secops-auditor` يعملان بدقة عالية، وأمر `qa-run` يمنع إخفاء كود الخروج (`|| true` / `| head`) ويضغط المخرجات في ملخص **≤ 40 سطرًا** مع حفظ `raw.log`، بينما يتحقق `check-deps` برمجيًا من قاعدة الـ **7 أيام** ومخاطر **Slopsquatting**.
+   - **قواطع الدائرة الحتمية (`factory-gate.mjs attempt`):** تحفظ عدّاد المحاولات على القرص (`.orchestrator/state/lineage-*.json`) بحد أقصى **3 محاولات لكل دورة** و**6 للسلسلة** وتكتشف تكرار نفس المحاولة حتى بعد ضغط المحادثة (Compaction).
 
 ---
 

@@ -430,7 +430,7 @@ In addition to `AGENTS.md`, enforce these mandatory engineering standards on eve
 3. **UI, Performance & Toolchain (§17, §18, §20):**
    - Separate rendering, state, domain logic, and data access. Handle `loading`, `empty`, `error`, `success`, `disabled`, `offline_pending`, and `cancelled` states. Prevent stale closures, duplicate subscriptions, and post-logout/post-disposal updates.
    - Enforce WCAG 2.2 AA contrast (`>= 4.5:1`), keyboard navigation, `tabular-nums`, and full Arabic RTL (`dir="rtl"`, logical CSS properties). Remember: UI double-click prevention never replaces backend idempotency.
-   - Eliminate N+1 queries, unbounded reads, and main-thread/event-loop blocking. Verify CLI flags/APIs against installed versions; modify canonical generators rather than generated files; enforce the **7-Day Dependency Release-Age Cooldown**.
+   - Eliminate N+1 queries, unbounded reads, and main-thread/event-loop blocking. **Verify-Before-Import (Zero Hallucinated APIs/Packages):** Before calling unfamiliar library methods/CLI flags, inspect installed type definitions (`node_modules/<pkg>/*.d.ts`, Python/Rust crate signatures, or `--help`) against the locked version—never guess APIs from memory or invent non-existent package names (slopsquatting). Modify canonical generators rather than generated files; enforce the **7-Day Dependency Release-Age Cooldown** (`factory-gate.mjs check-deps`). Note: `factory-gate.mjs verify` mechanically scans your diff and rejects omission comments (`// ... rest of code`), leaked keys, and out-of-manifest scope creep while flagging `@ts-ignore`/`eslint-disable`/`as any`/stubs.
 
 ---
 

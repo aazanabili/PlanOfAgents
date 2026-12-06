@@ -80,6 +80,48 @@ const EXPECTED_COMMANDS = [
   "war-room.md",
 ];
 
+const EXPECTED_SKILLS = [
+  "clean-hexagonal-enforcer",
+  "deep-security-hunting",
+  "docker-k8s-cicd-blueprint",
+  "polyglot-db-selector",
+  "stack-pattern-negotiator",
+  "ui-craft-and-anti-slop",
+  "ui-sdk-primitives-and-agent",
+  "war-room-debate",
+];
+
+const UNICODE_TAG_RE = /[\u{E0000}-\u{E007F}]/u;
+const TROJAN_BIDI_OVERRIDE_RE = /[\u202A-\u202E\u2066-\u2069]/;
+
+function collectTextFilesUnder(dirAbs, maxBytes = 1024 * 1024) {
+  const out = [];
+  if (!existsSync(dirAbs)) return out;
+  function walk(cur) {
+    let entries;
+    try {
+      entries = readdirSync(cur, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const e of entries) {
+      const full = join(cur, e.name);
+      if (e.isDirectory()) {
+        walk(full);
+      } else if (e.isFile()) {
+        try {
+          const buf = readFileSync(full);
+          if (buf.length <= maxBytes && !buf.includes(0)) {
+            out.push({ path: full, content: buf.toString("utf8") });
+          }
+        } catch { /* skip unreadable file */ }
+      }
+    }
+  }
+  walk(dirAbs);
+  return out;
+}
+
 function failClosed(reason, details = {}) {
   console.log(JSON.stringify({ status: "ERROR", reason, ...details }, null, 2));
   process.exit(1);
@@ -673,6 +715,14 @@ function cmdDoctor(cwd) {
       policies.some((r) => r.action === "tool.use" && r.resource === "shell:git reset --hard*" && r.effect === "deny"),
       "opencode.json policies missing shell:git reset --hard* deny."
     );
+    check(
+      policies.some((r) => r.action === "tool.use" && r.resource === "edit:.git/*" && r.effect === "deny"),
+      "opencode.json policies missing edit:.git/* deny."
+    );
+    check(
+      policies.some((r) => r.action === "tool.use" && r.resource === "shell:curl *|*sh*" && r.effect === "deny"),
+      "opencode.json policies missing remote pipe-to-shell (curl *|*sh*) deny."
+    );
   }
 
   let resolvedModels = null;
@@ -755,6 +805,57 @@ function cmdDoctor(cwd) {
       `Command "${cmdFile}" has unexpected agent "${cmdAgent}".`
     );
   }
+
+  for (const skillId of EXPECTED_SKILLS) {
+    const skillPath = join(cwd, ".opencode", "skills", skillId, "SKILL.md");
+    if (!existsSync(skillPath)) {
+      issues.push(`Missing skill file: .opencode/skills/${skillId}/SKILL.md`);
+      continue;
+    }
+    const content = readFileSync(skillPath, "utf8");
+    const skillName = parseFrontmatterField(content, "name");
+    const skillDesc = parseFrontmatterField(content, "description");
+    check(
+      skillName === skillId && Boolean(skillDesc),
+      `Skill "${skillId}" SKILL.md has invalid or mismatched frontmatter name/description.`
+    );
+  }
+
+  // Rules File Backdoor / Trojan Unicode scan across factory governance & brownfield agent-rule files
+  const unicodeTargets = [
+    ...(existsSync(agentsMdPath) ? [{ path: agentsMdPath, content: readFileSync(agentsMdPath, "utf8") }] : []),
+    ...(existsSync(opencodePath) ? [{ path: opencodePath, content: readFileSync(opencodePath, "utf8") }] : []),
+    ...collectTextFilesUnder(join(cwd, ".opencode")),
+  ];
+  for (const extraRuleRel of [
+    ".cursorrules",
+    "CLAUDE.md",
+    ".windsurfrules",
+    ".clinerules",
+    ".github/copilot-instructions.md",
+  ]) {
+    const p = join(cwd, extraRuleRel);
+    if (existsSync(p)) {
+      try {
+        unicodeTargets.push({ path: p, content: readFileSync(p, "utf8") });
+      } catch { /* skip unreadable rule file */ }
+    }
+  }
+
+  let unicodeClean = true;
+  for (const item of unicodeTargets) {
+    const rel = item.path.slice(cwd.length).replace(/^[\\/]+/, "").replace(/\\/g, "/");
+    if (UNICODE_TAG_RE.test(item.content)) {
+      unicodeClean = false;
+      issues.push(`Rules File Backdoor alert: Hidden Unicode Tag characters (U+E0000..U+E007F) found in "${rel}".`);
+    }
+    // Skip factory-gate.mjs / factory-mode.mjs regex source lines themselves (they use \u escapes, not literal bidi chars)
+    if (TROJAN_BIDI_OVERRIDE_RE.test(item.content)) {
+      unicodeClean = false;
+      issues.push(`Trojan Source alert: Bidirectional override characters (U+202A..U+202E / U+2066..U+2069) found in "${rel}".`);
+    }
+  }
+  if (unicodeClean) checksPassed++;
 
   // Git diagnostics (informational + non-fatal warning on unborn HEAD)
   let isGitRepo = false;
